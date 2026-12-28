@@ -1,7 +1,7 @@
 <p align="center"><img src="public/icone.png" width="96" alt=""></p>
 <h1 align="center">LoL Coach</h1>
 <p align="center">Un coach League of Legends pour Windows, réglé sur tes propres parties.<br>Picks et runes en sélection, conseils en jeu, analyse après la partie.</p>
-<p align="center"><a href="https://github.com/robinswood-io/lol-coach/releases/latest/download/LoL-Coach.zip"><b>⬇ Télécharger pour Windows (zip, environ 26 Mo)</b></a></p>
+<p align="center"><a href="https://github.com/robinswood-io/lol-coach/releases/latest/download/LoL-Coach-Installation.exe"><b>⬇ Télécharger l’installateur Windows (environ 26 Mo)</b></a><br>ou la <a href="https://github.com/robinswood-io/lol-coach/releases/latest/download/LoL-Coach.zip">version sans installation (zip)</a></p>
 <p align="center"><a href="https://github.com/robinswood-io/lol-coach/releases/latest">Nouveautés de la dernière version</a> · <a href="https://github.com/robinswood-io/lol-coach/releases">Toutes les versions</a></p>
 
 ## Ce que fait l'application
@@ -28,14 +28,19 @@ La Faille de l'invocateur est la mieux prise en charge. La partie accélérée e
 
 Il faut Windows 64 bits et le client League of Legends. Rien d'autre à installer.
 
-1. [Télécharge `LoL-Coach.zip`](https://github.com/robinswood-io/lol-coach/releases/latest/download/LoL-Coach.zip).
-2. Clic droit sur le fichier, puis **Extraire tout**, dans un dossier que tu garderas.
-3. Double-clique sur **Creer l'icone sur le bureau**.
-4. Ouvre League, puis LoL Coach. L'analyse de tes dernières parties démarre seule.
+1. [Télécharge `LoL-Coach-Installation.exe`](https://github.com/robinswood-io/lol-coach/releases/latest/download/LoL-Coach-Installation.exe) et ouvre-le.
+2. Clique sur **Installer**, puis sur **Lancer**. Aucun droit administrateur n'est demandé.
+3. Ouvre League. L'analyse de tes dernières parties démarre seule.
+
+Si une version précédente est déjà installée, ton historique est repris.
+
+**Sans installation :** télécharge le [zip](https://github.com/robinswood-io/lol-coach/releases/latest/download/LoL-Coach.zip), extrais **tout** le dossier, puis double-clique sur « Creer l'icone sur le bureau ».
+
 
 - **Avertissement de Windows :** le programme n'est pas signé, il peut donc en afficher un au premier lancement.
 - **Bandeau en jeu :** règle League sur « Sans bordure » dans les options vidéo.
-- **Démarrage avec Windows :** facultatif, avec « Demarrage auto - activer ».
+- **Démarrage avec Windows :** facultatif, à cocher pendant l'installation ou avec « Demarrage auto - activer ».
+- **Désinstaller :** dans les paramètres de Windows, « Applications installées ». Tu choisis de garder ou non ton historique.
 
 ## Mises à jour
 

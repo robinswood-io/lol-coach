@@ -21,7 +21,7 @@ $node = & node -p process.execPath; Copy-Item $node (Join-Path $app 'moteur\node
 if (-not (Test-Path (Join-Path $app 'data'))) { Copy-Item (Join-Path $src 'data') $app -Recurse; 'Historique, objectif et reglages repris.' }
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-& $csc /nologo /target:winexe "/win32icon:$ico" "/out:$exe" /reference:System.Windows.Forms.dll (Join-Path $PSScriptRoot 'Lanceur.cs')
+& $csc /nologo /target:winexe "/win32icon:$ico" "/out:$exe" /codepage:65001 /reference:System.Windows.Forms.dll /reference:Microsoft.CSharp.dll (Join-Path $PSScriptRoot 'Lanceur.cs') (Join-Path $PSScriptRoot 'Commun.cs')
 if ($LASTEXITCODE) { throw 'Le programme n''a pas pu etre cree.' }
 
 $w = New-Object -ComObject WScript.Shell

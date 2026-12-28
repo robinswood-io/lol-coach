@@ -1,5 +1,5 @@
 # Cree un paquet a partager : liste fermee de fichiers, jamais de donnees de joueur.
-param([Parameter(Mandatory)][string]$Travail, [Parameter(Mandatory)][string]$Zip, [string]$Maj)
+param([Parameter(Mandatory)][string]$Travail, [Parameter(Mandatory)][string]$Zip, [string]$Maj, [string]$Installeur)
 $ErrorActionPreference = 'Stop'
 $src = Split-Path $PSScriptRoot -Parent; $dir = Join-Path $Travail 'LoL Coach'; $app = Join-Path $dir 'app'
 if (Test-Path $dir) { throw "$dir existe deja." }
@@ -14,10 +14,14 @@ Copy-Item (Join-Path $src 'Demarrage auto - activer.cmd'), (Join-Path $src 'Dema
 Copy-Item (Join-Path $PSScriptRoot 'A lire d''abord.txt') $dir
 Copy-Item (& node -p process.execPath) (Join-Path $app 'moteur\node.exe')
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-& $csc /nologo /target:winexe "/win32icon:$ico" "/out:$(Join-Path $dir 'LoL Coach.exe')" /reference:System.Windows.Forms.dll (Join-Path $PSScriptRoot 'Lanceur.cs')
+& $csc /nologo /target:winexe "/win32icon:$ico" "/out:$(Join-Path $dir 'LoL Coach.exe')" /codepage:65001 /reference:System.Windows.Forms.dll /reference:Microsoft.CSharp.dll (Join-Path $PSScriptRoot 'Lanceur.cs') (Join-Path $PSScriptRoot 'Commun.cs')
 if ($LASTEXITCODE) { throw 'Le programme n''a pas pu etre cree.' }
 if ($Maj) { & node (Join-Path $PSScriptRoot 'maj.js') $app $Maj; if ($LASTEXITCODE) { throw 'Le fichier de mise a jour n''a pas pu etre cree.' } }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 if (Test-Path $Zip) { Remove-Item $Zip }
 [IO.Compression.ZipFile]::CreateFromDirectory($dir, $Zip, 'Optimal', $true)
+if ($Installeur) {
+  & $csc /nologo /codepage:65001 /platform:x64 /target:winexe "/win32icon:$ico" "/win32manifest:$(Join-Path $PSScriptRoot 'installeur.manifest')" "/resource:$Zip,paquet.zip" "/out:$Installeur" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:Microsoft.CSharp.dll (Join-Path $PSScriptRoot 'Installeur.cs') (Join-Path $PSScriptRoot 'Commun.cs')
+  if ($LASTEXITCODE) { throw 'L''installateur n''a pas pu etre cree.' }
+}
 "$Zip : $([math]::Round((Get-Item $Zip).Length / 1MB, 1)) Mo"
