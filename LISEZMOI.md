@@ -1,7 +1,7 @@
 # LoL Coach
 
-- **LoL Coach** (icône du bureau, ou `LoL Coach.exe`) : utilise ton compte. Un nouveau double-clic rouvre la page. L'application tourne en arrière-plan, sans fenêtre, et se connecte seule au client League. Pour l'arrêter : lien en bas de la page.
-- **Demarrage auto - activer.cmd / desactiver.cmd** : lancement avec Windows ; la page s'ouvre quand le client League démarre. Relance « activer » si tu déplaces ce dossier.
+- **LoL Coach** (icône du bureau, ou `LoL Coach.exe`) : utilise ton compte. Elle a sa propre fenêtre (`installeur/Fenetre.cs`, avec le composant Microsoft WebView2) ; un nouveau double-clic la ramène devant. Fenêtre fermée, l'application continue en arrière-plan et se connecte seule au client League. Pour l'arrêter : lien en bas de la page.
+- **Demarrage auto - activer.cmd / desactiver.cmd** : lancement avec Windows ; la fenêtre s'ouvre quand le client League démarre. Relance « activer » si tu déplaces ce dossier.
 
 Le moteur (Node.js) est fourni dans `app\moteur` : rien d'autre à installer. `LoL Coach.exe` doit rester à côté du dossier `app`.
 Tes données sont dans `app\data`. Pour désinstaller : arrête l'application, lance « Demarrage auto - desactiver.cmd », puis supprime ce dossier et l'icône du bureau.

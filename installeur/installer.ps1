@@ -9,6 +9,7 @@ if ((Test-Path $Vers) -and -not (Test-Path (Join-Path $app 'superviseur.js')) -a
 try { Invoke-RestMethod 'http://127.0.0.1:5177/api/quit' -Method Post -TimeoutSec 4 | Out-Null } catch { }
 for ($i = 0; $i -lt 20 -and (Get-NetTCPConnection -LocalPort 5177 -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
 if (Get-NetTCPConnection -LocalPort 5177 -State Listen -ErrorAction SilentlyContinue) { throw 'LoL Coach ne s''est pas arrete.' }
+for ($i = 0; $i -lt 20; $i++) { try { $f = Join-Path $app 'moteur\fenetre\LoL Coach.exe'; if (Test-Path $f) { [IO.File]::Open($f, 'Open', 'ReadWrite', 'None').Close() }; break } catch { Start-Sleep -Milliseconds 500 } }
 Start-Sleep 1
 
 New-Item -ItemType Directory -Force (Join-Path $app 'moteur') | Out-Null
@@ -20,6 +21,7 @@ Copy-Item (Join-Path $src 'LISEZMOI.md'), (Join-Path $src 'Demarrage auto - acti
 $node = & node -p process.execPath; Copy-Item $node (Join-Path $app 'moteur\node.exe') -Force
 if (-not (Test-Path (Join-Path $app 'data'))) { Copy-Item (Join-Path $src 'data') $app -Recurse; 'Historique, objectif et reglages repris.' }
 
+& (Join-Path $PSScriptRoot 'fenetre.ps1') -App $app
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 & $csc /nologo /target:winexe "/win32icon:$ico" "/out:$exe" /codepage:65001 /reference:System.Windows.Forms.dll /reference:Microsoft.CSharp.dll (Join-Path $PSScriptRoot 'Lanceur.cs') (Join-Path $PSScriptRoot 'Commun.cs')
 if ($LASTEXITCODE) { throw 'Le programme n''a pas pu etre cree.' }

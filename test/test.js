@@ -571,3 +571,17 @@ test('analyse : remake et partie contre l’IA ignorés, timeline absente tolér
   const a = analyzeGame(mk(), null, 3, data);
   assert.ok(a.m.csMin > 0); advise(a, []);
 });
+
+test('fenêtre : fichiers vérifiés, remplacée d’un seul coup', () => {
+  const u = require('../lib/update'); const os = require('os'); const zlib = require('zlib'); const fs = require('fs'); const path = require('path');
+  const pack = (o) => { const b = zlib.gzipSync(JSON.stringify(o)); return [b, `sha256:${require('crypto').createHash('sha256').update(b).digest('hex')}`]; };
+  const files = Object.fromEntries(u.WINDOW_FILES.map((n) => [n, Buffer.from('x').toString('base64')]));
+  const ok = pack({ fenetre: '2', files });
+  assert.throws(() => u.unpackWindow(ok[0], 'sha256:0', '2')); assert.throws(() => u.unpackWindow(...ok, '1'));
+  assert.throws(() => u.unpackWindow(...pack({ fenetre: '2', files: { ...files, '../node.exe': '' } }), '2'));
+  assert.throws(() => u.unpackWindow(...pack({ fenetre: '2', files: { 'LoL Coach.exe': '' } }), '2'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lolcoach-')); fs.mkdirSync(u.windowDir(dir), { recursive: true }); fs.writeFileSync(path.join(u.windowDir(dir), 'ancien'), '');
+  assert.equal(u.windowVersion(dir), null); u.placeWindow(dir, u.unpackWindow(...ok, '2'));
+  assert.equal(u.windowVersion(dir), '2'); assert.deepEqual(fs.readdirSync(path.join(dir, 'moteur')), ['fenetre']); assert.ok(!fs.existsSync(path.join(u.windowDir(dir), 'ancien')));
+  fs.rmSync(dir, { recursive: true });
+});

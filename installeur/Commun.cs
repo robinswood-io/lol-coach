@@ -31,18 +31,26 @@ static class Commun
     /// Retire un raccourci seulement s'il ouvre cette installation.
     public static void Retirer(string lien, string exe) { if (string.Equals(Cible(lien), exe, StringComparison.OrdinalIgnoreCase)) File.Delete(lien); }
 
+    public static string Port { get { string p = Environment.GetEnvironmentVariable("PORT"); return string.IsNullOrEmpty(p) ? "5177" : p; } }
+    /// Fichiers d'affichage de la fenêtre (cache, place à l'écran). Windows peut les garder ouverts un instant.
+    public static void RetirerCache()
+    {
+        string racine = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Nom); string d = Path.Combine(racine, "fenetre-" + Port);
+        for (int i = 0; i < 10 && Directory.Exists(d); i++) try { Directory.Delete(d, true); } catch { Thread.Sleep(500); }
+        try { if (Directory.Exists(racine) && Directory.GetFileSystemEntries(racine).Length == 0) Directory.Delete(racine); } catch { }
+    }
+
     /// Demande à l'application de s'arrêter, puis attend que le moteur de ce dossier soit libéré.
     public static bool Arreter(string dossier)
     {
-        string port = Environment.GetEnvironmentVariable("PORT"); if (string.IsNullOrEmpty(port)) port = "5177";
         try
         {
-            var q = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + port + "/api/quit"); q.Method = "POST"; q.ContentLength = 0; q.Timeout = 4000; q.Proxy = null;
+            var q = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + Port + "/api/quit"); q.Method = "POST"; q.ContentLength = 0; q.Timeout = 4000; q.Proxy = null;
             q.GetResponse().Close();
         }
         catch { }
-        string moteur = Path.Combine(dossier, "app", "moteur", "node.exe");
-        for (int i = 0; i < 40; i++) { if (Libre(moteur)) return true; Thread.Sleep(300); }
+        string moteur = Path.Combine(dossier, "app", "moteur", "node.exe"); string fenetre = Path.Combine(dossier, "app", "moteur", "fenetre", "LoL Coach.exe");
+        for (int i = 0; i < 40; i++) { if (Libre(moteur) && Libre(fenetre)) return true; Thread.Sleep(300); }
         return false;
     }
     static bool Libre(string f)

@@ -1,8 +1,9 @@
 {
   "name": "lol-coach",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "Coach League of Legends local : picks, runes, bandeau en jeu et analyse d’après-partie",
+  "fenetre": "1",
   "depot": "robinswood-io/lol-coach",
   "scripts": {
     "start": "node server.js",

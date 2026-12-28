@@ -470,6 +470,7 @@ async function onState(e) {
   S = JSON.parse(e.data);
   // L'application a été mise à jour pendant que la page était ouverte.
   if (build && S.build !== build) return location.reload();
+  if (S.quit) { quitting = true; window.chrome?.webview?.postMessage('fermer'); return; } // fenêtre de l'application
   build = S.build; quitting = false; majHtml();
   if (S.select) deadline = Date.now() + S.select.timer.left;
   if (S.phase === 'ChampSelect' && lastPhase !== 'ChampSelect') view = 'live';

@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("LoL Coach")]
 [assembly: AssemblyProduct("LoL Coach")]
-[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 static class Lanceur
 {
@@ -29,7 +29,7 @@ static class Lanceur
         foreach (string a in args) if (a == "--auto" || a == "--no-open") extra += " " + a;
         try
         {
-            // Si l'application tourne déjà, elle rouvre simplement sa page.
+            // Si l'application tourne déjà, elle rouvre simplement sa fenêtre.
             Process.Start(new ProcessStartInfo(node, "\"" + script + "\"" + extra) { WorkingDirectory = app, UseShellExecute = false, CreateNoWindow = true });
             return 0;
         }
@@ -64,6 +64,7 @@ static class Lanceur
             if (donnees && Directory.Exists(Path.Combine(app, "data"))) Directory.Delete(Path.Combine(app, "data"), true);
             foreach (string f in FichiersRacine) File.Delete(Path.Combine(dir, f));
             if (Directory.Exists(app) && Directory.GetFileSystemEntries(app).Length == 0) Directory.Delete(app);
+            Commun.RetirerCache();
             Commun.Desinscrire(exe);
         }
         catch (Exception e)

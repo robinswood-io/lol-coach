@@ -307,7 +307,7 @@ function bandState() {
 }
 
 // ---------- mises à jour ----------
-const { version: VERSION, depot: REPO } = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+const { version: VERSION, depot: REPO, fenetre: WINDOW } = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
 const MAJ_FILE = path.join(DATA, 'maj.json'); // partagé avec superviseur.js : { auto, skip, trial }
 const majRead = () => { try { return JSON.parse(fs.readFileSync(MAJ_FILE, 'utf8')); } catch { return {}; } };
 // Seulement dans l'application installée et surveillée : jamais dans le dossier de développement.
@@ -322,6 +322,10 @@ async function checkUpdate(asked) {
     Object.assign(state.update, { status: r.status, version: r.version, page: r.page });
     if (r.status !== 'current') log(`Mise à jour ${r.version} : ${r.status}`);
   } catch (e) { state.update.status = 'error'; log(`Mise à jour : ${e.message}`); }
+  // Fenêtre absente (application installée avant qu'elle n'existe) ou à renouveler : le navigateur sert en attendant.
+  if (state.update.status !== 'ready') {
+    try { if (await update.getWindow({ dir: __dirname, repo: REPO, version: VERSION, want: WINDOW, api: process.env.LOLCOACH_API })) log('Fenêtre de l’application installée.'); } catch (e) { log(`Fenêtre de l’application : ${e.message}`); }
+  }
   majBusy = false; push();
 }
 /** Installe dès que rien n'est en cours : ni partie, ni file d'attente, ni analyse. */
@@ -535,7 +539,8 @@ function handle(req, res) {
   if (url.pathname === '/api/quit' && req.method === 'POST') {
     json({ ok: true });
     if (record && currentGameId) live.save(DATA, currentGameId, record);
-    return setTimeout(() => process.exit(0), 200);
+    state.quit = true; push(); // la fenêtre se ferme avec l'application
+    return setTimeout(() => process.exit(0), clients.size ? 1200 : 200);
   }
   if (url.pathname === '/api/role' && req.method === 'POST') {
     const r = url.searchParams.get('r');
@@ -552,7 +557,16 @@ function handle(req, res) {
   res.writeHead(404); return res.end();
 }
 
+/** Ouvre la fenêtre de l'application, ou un navigateur si elle manque. Renvoie son processus. */
 function openWindow() {
+  const exe = path.join(update.windowDir(__dirname), 'LoL Coach.exe');
+  if (!fs.existsSync(exe)) return openBrowser();
+  const p = spawn(exe, [String(PORT)], { cwd: path.dirname(exe), detached: true, stdio: 'ignore' });
+  p.on('error', (e) => { log(`Fenêtre : ${e.message}`); openBrowser(); });
+  p.on('exit', (code) => { if (code) { log(`Fenêtre indisponible (code ${code}) : ouverture dans le navigateur.`); openBrowser(); } });
+  p.unref(); return p;
+}
+function openBrowser() {
   const url = `http://127.0.0.1:${PORT}/`;
   const edge = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA]
     .filter(Boolean).flatMap((d) => [path.join(d, 'Microsoft/Edge/Application/msedge.exe'), path.join(d, 'Google/Chrome/Application/chrome.exe')])
@@ -564,7 +578,7 @@ function openWindow() {
 }
 
 server.on('error', (e) => {
-  if (e.code === 'EADDRINUSE') { console.log('LoL Coach est déjà lancé : ouverture de la fenêtre.'); if (OPEN) openWindow(); setTimeout(() => process.exit(0), 500); } else throw e;
+  if (e.code === 'EADDRINUSE') { console.log('LoL Coach est déjà lancé : ouverture de la fenêtre.'); const p = OPEN ? openWindow() : null; p?.on('exit', () => setTimeout(() => process.exit(0), 500)); setTimeout(() => process.exit(0), p ? 8000 : 500); } else throw e;
 });
 
 // Si le superviseur disparaît, ne pas rester orphelin.
