@@ -1,0 +1,31 @@
+﻿LoL Coach
+=========
+
+INSTALLATION (Windows 10 ou 11, 64 bits)
+1. Clic droit sur le fichier zip > « Extraire tout », dans un dossier que tu gardes (par exemple ton dossier utilisateur).
+2. Double-clique sur « Creer l'icone sur le bureau ».
+3. Ouvre League, puis lance LoL Coach. La connexion au client est automatique : aucun mot de passe ni clé à donner.
+
+Windows peut afficher un avertissement, car le programme n'est pas signé. Ne l'ouvre que si tu fais confiance à la personne qui te l'a envoyé.
+
+PREMIER LANCEMENT
+L'application analyse d'abord tes 20 dernières parties, directement dans ton client League (moins d'une minute en général). Ensuite, elle passe en direct. Tous les conseils partent de tes vraies parties.
+
+UTILISATION
+- Pendant la sélection : la page propose des champions, des runes et un plan de lane.
+- En jeu : un bandeau s'affiche en haut de l'écran. Mets League en mode « Sans bordure ». Il se coupe sur l'accueil, dans « Bandeau en jeu ».
+- Après la partie : l'analyse s'ouvre seule.
+- Pour arrêter l'application : lien en bas de la page.
+- « Demarrage auto - activer » la lance avec Windows (facultatif).
+
+À SAVOIR
+- L'application ne choisit et ne bannit aucun champion. Elle n'écrit qu'une chose dans le client League : sa page de runes « LoL Coach », et seulement si tu actives l'import.
+- Elle se met à jour toute seule depuis GitHub, quand tu n'es ni en file ni en partie. Cela se coupe en bas de la page.
+- Tes parties analysées restent sur ton PC, dans app\data. Seules les données publiques des champions et des objets sont téléchargées.
+- Les conseils et leurs seuils sont des choix de l'application, réglés surtout sur les parties d'un joueur de jungle classé Bronze.
+- Elle n'est ni approuvée ni prise en charge par Riot Games. Un bandeau en jeu qui donne des conseils peut poser problème vis-à-vis de ses règles : l'absence de risque pour ton compte n'est pas garantie.
+
+DÉSINSTALLATION
+Arrête l'application, lance « Demarrage auto - desactiver » si tu l'avais activé, puis supprime le dossier et l'icône.
+
+Moteur fourni : Node.js 20.10.0, licence sur https://github.com/nodejs/node/blob/v20.10.0/LICENSE

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LoL Coach</title>
+<link rel="icon" type="image/png" href="/icone.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="demo" hidden>Démonstration : partie simulée et données inventées. Lance « LoL Coach » pour utiliser ton compte.</div>
+<header>
+  <b>LoL Coach</b>
+  <nav><button data-v="live">En direct</button><button data-v="prof">Mon profil</button><button data-v="hist">Mes parties</button></nav>
+  <div id="status" role="status"></div>
+</header>
+<main><p id="error" role="alert"></p><div id="view"></div></main>
+<footer>LoL Coach tourne en arrière-plan. <button data-quit>Arrêter l’application</button><div id="maj" role="status"></div></footer>
+<script src="/glyphs.js"></script>
+<script src="/fade.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

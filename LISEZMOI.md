@@ -1,0 +1,41 @@
+# LoL Coach
+
+- **LoL Coach** (icône du bureau, ou `LoL Coach.exe`) : utilise ton compte. Un nouveau double-clic rouvre la page. L'application tourne en arrière-plan, sans fenêtre, et se connecte seule au client League. Pour l'arrêter : lien en bas de la page.
+- **Demarrage auto - activer.cmd / desactiver.cmd** : lancement avec Windows ; la page s'ouvre quand le client League démarre. Relance « activer » si tu déplaces ce dossier.
+
+Le moteur (Node.js) est fourni dans `app\moteur` : rien d'autre à installer. `LoL Coach.exe` doit rester à côté du dossier `app`.
+Tes données sont dans `app\data`. Pour désinstaller : arrête l'application, lance « Demarrage auto - desactiver.cmd », puis supprime ce dossier et l'icône du bureau.
+Pour installer une nouvelle version : `installeur\installer.ps1` dans le dossier de développement. Tes données sont conservées.
+
+## Fonctionnement
+L'application interroge l'API locale du client League (127.0.0.1), en lecture seule, sauf pour la page de runes « LoL Coach » si tu valides l'import (`lib/runepage.js`). Elle ne pick pas, ne ban pas et n'analyse pas les autres joueurs.
+Pendant la partie, elle enregistre toutes les 5 secondes tes propres données (or, niveau, objets, morts) pour l'analyse d'après-partie, sans rien afficher en jeu.
+Les conseils te comparent à tes adversaires directs réels. Avec moins de 8 parties au même rôle, les médianes mesurées par rôle (`lib/roles.js`) les remplacent.
+Les analyses sont gardées dans `data/`, sans nom de joueur. Seules les données publiques des champions sont téléchargées.
+
+`superviseur.js` relance l'application après un arrêt inattendu et écrit `data/journal.log`.
+Un objectif à la fois est suivi (`lib/goals.js`) : il est validé après 3 réussites de suite, puis remplacé.
+
+Bandeau en jeu (`lib/band.js` pour l'affichage en icônes, `public/glyphs.js` pour les icônes, `lib/overlay.js`, `bandeau.ps1`) : fenêtre transparente au-dessus du jeu, à utiliser en mode « Sans bordure ». Tes données et le tableau des scores visible avec Tab (`lib/board.js`), sans temps de réapparition ni position adverse. Les missions courtes et leurs délais se règlent dans `lib/missions.js`.
+Bilan du pick (`lib/pick.js`) : après chaque partie, compare ton champion aux autres que tu sais jouer, d'après le déroulé. Les critères de sélection sont revérifiés sur les 10 joueurs de chaque partie (champions et chiffres, jamais de noms) ; un poids ne change qu'à partir de 40 cas et d'un effet net (`LEARN`).
+
+Runes (`lib/runes.js`) : pages recommandées par Riot, classées selon les deux équipes et tes résultats. Jusqu'à 3 runes par page sont remplacées par une autre du même emplacement quand la partie s'y prête (`value`, `MARGIN`).
+
+Achats (`lib/buy.js`) : objets habituels par type de champion et poids de chaque critère, à ajuster à l'usage.
+
+Allègement (`public/fade.js`) : tout est affiché jusqu'à Or, puis le bandeau retire des aides à chaque palier de rang en solo/duo.
+Premier clear (`lib/clear.js`) : ordre des camps selon le champion, le côté de la carte et la lane à viser. Règles choisies par l'application, à ajuster dans ce fichier.
+Ganks (`lib/gank.js`) : une lane au plus, seulement si elle est en avance d'au moins 3 et que la cible, peu mobile, est déjà morte une fois. Règle mesurée sur 29 parties (`lib/ganks.js` reconstitue les ganks après la partie). À avance proche, la lane où tes ganks réussissent le mieux passe devant. Un nom affiché reste tant qu'il est valable ; un nouveau n'apparaît qu'après 10 s. Aucune position n'est connue.
+Modes de jeu (`lib/modes.js`) : ce qui est actif en Faille classique, partie accélérée, ARAM, ARAM du chaos, URF, Arena ou mode inconnu. Seule la Faille classique compte pour le profil et l'objectif.
+Autres rôles (`lib/roles.js`) : repères, missions, or de retour et plan de lane selon le rôle et la classe du champion. Le rôle est celui de la partie en cours, pas ton rôle habituel.
+Bilan des conseils (`lib/review.js`) : missions réussies et achats suivis, affichés après la partie. La réussite récente règle la difficulté et la fréquence des missions.
+
+## Réglages
+- Poids des recommandations : `lib/recommend.js` (`score`, `matchup`, `composition`)
+- Repères par rôle et conseils : `lib/roles.js` (`NORMS`) et `lib/coach.js` (`advise`, `profile`). Après une modification de `lib/analyze.js`, augmente `ANALYSIS_VERSION` dans `server.js`.
+- Tests : `node --test test/`. Démo en ARAM : variable d'environnement `DEMO_MODE=ARAM`
+
+## Limites
+- Pas de taux de victoire mondiaux : il n'existe pas de source officielle libre. Le score repose sur ton historique (le client fournit les 20 dernières parties ; l’application les conserve et l’historique s’allonge au fil du temps), ta maîtrise et des règles de composition.
+- Les rôles adverses sont estimés pendant la sélection.
+- L'API locale n'est pas officiellement prise en charge par Riot et peut changer. Avant de distribuer l'application à d'autres joueurs, il faut l'enregistrer sur developer.riotgames.com.

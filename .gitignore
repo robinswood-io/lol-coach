@@ -1,0 +1,9 @@
+data/
+data-demo/
+partage/
+.claude/
+node_modules/
+maj/
+avant/
+*.zip
+*.log
