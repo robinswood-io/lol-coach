@@ -17,6 +17,8 @@ $ico = Join-Path $app 'lolcoach.ico'
 & (Join-Path $PSScriptRoot 'icone.ps1') -Ico $ico -Png (Join-Path $src 'public\icone.png')
 foreach ($d in 'lib', 'public') { New-Item -ItemType Directory -Force (Join-Path $app $d) | Out-Null; Copy-Item (Join-Path $src "$d\*") (Join-Path $app $d) -Recurse -Force }
 Copy-Item (Join-Path $src 'server.js'), (Join-Path $src 'superviseur.js'), (Join-Path $src 'bandeau.ps1'), (Join-Path $src 'package.json') $app -Force
+# Collecte des statistiques : installation locale seulement, jamais dans le paquet publie (cle Riot personnelle).
+New-Item -ItemType Directory -Force (Join-Path $app 'collecte') | Out-Null; Copy-Item (Join-Path $src 'collecte\*.js') (Join-Path $app 'collecte') -Force; Copy-Item (Join-Path $src 'collecte\Collecter les statistiques.cmd') $Vers -Force
 Copy-Item (Join-Path $src 'LISEZMOI.md'), (Join-Path $src 'Demarrage auto - activer.cmd'), (Join-Path $src 'Demarrage auto - desactiver.cmd') $Vers -Force
 $node = & node -p process.execPath; Copy-Item $node (Join-Path $app 'moteur\node.exe') -Force
 if (-not (Test-Path (Join-Path $app 'data'))) { Copy-Item (Join-Path $src 'data') $app -Recurse; 'Historique, objectif et reglages repris.' }

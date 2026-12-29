@@ -23,6 +23,8 @@ const { fadeLevel, fadeOff } = require('./public/fade');
 const itemData = require('./lib/items');
 const live = require('./lib/live');
 const update = require('./lib/update');
+const worldStats = require('./lib/stats');
+const { peers } = require('./lib/peers');
 
 const DEMO = process.argv.includes('--demo');
 const AUTO = process.argv.includes('--auto'); // démarré avec Windows : la page s'ouvre quand League se lance
@@ -40,6 +42,8 @@ fs.mkdirSync(DATA, { recursive: true });
 
 let data; // champions
 let items; // objets
+let world = null; // statistiques mondiales par patch, si elles ont été collectées
+let worldAt = null; let worldSeen = 0;
 let conn = null; // connexion au client
 let me = null; // invocateur connecté
 let mastery = [];
@@ -210,7 +214,7 @@ async function runesFor(champion, st, opponentId) {
   const pages = runes.rank(runePages.get(url), {
     champion, role: st.role, games: sorted(mode.key), opponent: data.byId.get(opponentId) || null,
     enemies: st.enemies.map((e) => data.byId.get(e.championId)).filter(Boolean),
-    allies: (st.allies || []).map((e) => data.byId.get(e.championId)).filter(Boolean), mine: c, perks: await loadPerks(),
+    allies: (st.allies || []).map((e) => data.byId.get(e.championId)).filter(Boolean), mine: c, perks: await loadPerks(), stats: mode.lane ? world : null,
   });
   const known = (l) => (l || []).filter((x) => data.byId.has(x.championId)).length;
   return pages.length ? { allies: known(st.allies), enemies: known(st.enemies), champion: { name: c.name, icon: c.icon }, own: champion === (st.me.championId || st.me.intent), pages } : null;
@@ -247,7 +251,7 @@ async function updateSelect() {
   const st = readSession(s, data, roleOverride); st.short = mode.short;
   if (!mode.roles) st.role = null;
   const mine = buildProfile(sorted(mode.key), mastery, null);
-  const r = recommend(st, { profile: mine, data, pickable: pickable.ids, factors: mode.lane ? pickCtx('SR').factors : {} });
+  const r = recommend(st, { profile: mine, data, pickable: pickable.ids, factors: mode.lane ? pickCtx('SR').factors : {}, stats: mode.lane ? world : null });
   if (st.step !== 'locked' && r.picks.length) suggested = { at: Date.now(), ids: r.picks.map((x) => x.id) };
   const slim = (x) => { const c = data.byId.get(x.championId); return { name: c?.name || null, icon: c?.icon || null, role: x.role, intent: !!x.intent }; };
   const mineId = st.me.championId || st.me.intent;
@@ -375,6 +379,16 @@ async function refreshRank() {
 async function loadData() {
   const c = await champions.load(DATA);
   items = await itemData.load(DATA, c.version); data = c; loadedAt = Date.now();
+  loadWorld(true);
+}
+/** Statistiques mondiales (data/stats.json) : relues quand la collecte les met à jour. */
+function loadWorld(force) {
+  if (!force && Date.now() - worldSeen < 60000) return; worldSeen = Date.now();
+  let at = null; try { at = fs.statSync(path.join(DATA, worldStats.FILE)).mtimeMs; } catch { /* jamais collectées */ }
+  if (!force && at === worldAt) return; worldAt = at;
+  world = at == null ? null : worldStats.load(DATA, data.version);
+  worldStats.applyRoles(data.champs, world); state.stats = worldStats.describe(world);
+  if (at != null) log(world ? `Statistiques : ${world.matches} parties classées, patch ${world.patch}.` : 'Statistiques ignorées : trop peu de parties, ou patch trop ancien.');
 }
 function disconnect() {
   if (conn) log('Client League fermé.');
@@ -435,6 +449,7 @@ async function loop() {
       if (++misses >= 3 || e.code === 'ECONNREFUSED') disconnect();
     }
     checkUpdate(); applyUpdate();
+    try { loadWorld(); } catch (e) { log(`Statistiques : ${e.message}`); }
     push();
     await sleep(state.phase === 'ChampSelect' ? SELECT_MS : IDLE_MS);
   }
@@ -452,6 +467,7 @@ function gameList() {
   if (p) {
     p.champs = p.champs.map((c) => ({ ...c, ...pick(c.id) }));
     p.deaths.killers = p.deaths.killers.map((k) => ({ ...k, ...pick(k.id) }));
+    p.peers = peers(all, p.role, world);
   }
   return {
     games: everything().slice(0, 40).map((g) => withInfo({ mode: label(g), gameId: g.gameId, date: g.date, win: g.win, k: g.k, d: g.d, a: g.a, role: g.role, mapId: g.mapId, championId: g.championId, m: g.m })),

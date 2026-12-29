@@ -30,12 +30,22 @@ Modes de jeu (`lib/modes.js`) : ce qui est actif en Faille classique, partie acc
 Autres rôles (`lib/roles.js`) : repères, missions, or de retour et plan de lane selon le rôle et la classe du champion. Le rôle est celui de la partie en cours, pas ton rôle habituel.
 Bilan des conseils (`lib/review.js`) : missions réussies et achats suivis, affichés après la partie. La réussite récente règle la difficulté et la fréquence des missions.
 
+## Statistiques mondiales (facultatif)
+`collecte/collecte.js` échantillonne des parties classées solo/duo avec ta clé Riot personnelle et les résume par patch dans `data/stats.json` (`lib/stats.js`). L'application relit ce fichier dans la minute et s'en sert pour les picks, les bans, les runes principales et les rôles réels des champions. Sans lui, rien ne change.
+Le résumé du profil compare aussi ton jeu à celui de ces rangs (`lib/peers.js`) : or, sbires, vision, dégâts, participation et morts, à champion et résultat égaux, sur tes 30 dernières parties classées solo (8 au minimum).
+1. Colle ta clé dans `app\data\cle-riot.txt` (jamais dans le code, une conversation ou GitHub).
+2. Vérifie-la : « Collecter les statistiques.cmd » avec `--verifier`.
+3. Lance « Collecter les statistiques.cmd ». Ctrl+C pour arrêter ; la collecte reprend où elle en était. Options : `--rangs BRONZE,SILVER`, `--objectif 30000`, `--serveur euw1`.
+
+Le rythme est celui d'une clé personnelle (100 requêtes toutes les 2 minutes) : environ 2 500 parties par heure au mieux. Aucun nom ni identifiant de joueur n'est enregistré. Les parties brutes sont dans `data\monde`, un fichier par patch ; les anciens peuvent être supprimés. Un petit échantillon pèse peu, selon un frein calculé sur les données (`prior`), et des statistiques de plus de 2 patchs sont ignorées.
+La collecte n'est pas dans le paquet publié : une clé personnelle ne peut pas servir une application publique. Pour partager ces statistiques, il faut une clé de production.
+
 ## Réglages
 - Poids des recommandations : `lib/recommend.js` (`score`, `matchup`, `composition`)
 - Repères par rôle et conseils : `lib/roles.js` (`NORMS`) et `lib/coach.js` (`advise`, `profile`). Après une modification de `lib/analyze.js`, augmente `ANALYSIS_VERSION` dans `server.js`.
 - Tests : `node --test test/`. Démo en ARAM : variable d'environnement `DEMO_MODE=ARAM`
 
 ## Limites
-- Pas de taux de victoire mondiaux : il n'existe pas de source officielle libre. Le score repose sur ton historique (le client fournit les 20 dernières parties ; l’application les conserve et l’historique s’allonge au fil du temps), ta maîtrise et des règles de composition.
+- Sans collecte, aucun taux de victoire mondial : il n'existe pas de source officielle libre. Le score repose alors sur ton historique (le client fournit les 20 dernières parties ; l’application les conserve et l’historique s’allonge au fil du temps), ta maîtrise et des règles de composition.
 - Les rôles adverses sont estimés pendant la sélection.
 - L'API locale n'est pas officiellement prise en charge par Riot et peut changer. Avant de distribuer l'application à d'autres joueurs, il faut l'enregistrer sur developer.riotgames.com.

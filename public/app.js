@@ -8,6 +8,10 @@ const sign = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + num(Math.abs(x));
 const cls = (x) => (x > 0 ? 'up' : x < 0 ? 'down' : '');
 const mmss = (t) => `${Math.floor(t / 60000)}:${String(Math.floor(t / 1000) % 60).padStart(2, '0')}`;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
+/** Rangs en clair, du plus bas au plus haut. */
+const tiers = (l) => Object.keys(TIER).filter((t) => l.includes(t)).map((t) => TIER[t]).join(', ').replace(/, ([^,]*)$/, ' et $1');
+/** Provenance des statistiques mondiales. */
+const source = (s) => `${num(s.matches, 0)} parties classées (patch ${s.patches.map(esc).join(' et ')}, ${tiers(s.tiers)})`;
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 const img = (c) => (c?.icon ? `<img src="${esc(c.icon)}" alt="">` : '<span class="ph"></span>');
 const art = (c) => { const id = c?.icon?.match(/(\d+)\.png/)?.[1]; return id ? `<img class="art" src="https://cdn.communitydragon.org/latest/champion/${id}/splash-art/centered" alt="">` : ''; };
@@ -105,7 +109,7 @@ function live() {
   <div class="draft">${team('Ton équipe', [{ ...s.me, me: true }, ...s.allies], s, '')}
   <div class="mid">${tips}${top ? lead(top) + current + (s.runes?.own ? rn : '') + (others.length ? `${current || (s.runes?.own && rn) ? '<h2 class="cur">Autres choix</h2>' : ''}${others.map(pickRow).join('')}` : '') + (s.runes?.own ? '' : rn) : '<div class="empty"><h1>Choisis ton rôle</h1><p class="mute">Les suggestions en dépendent. Le client ne l’a pas communiqué pour ce mode.</p></div>'}
   ${s.close?.length ? `<p class="sm" style="margin-top:14px">${esc([s.picks[0].name, ...s.close].join(', '))} se valent : prends celui que tu maîtrises le mieux.</p>` : ''}
-  <p class="mute sm" style="margin-top:14px;max-width:70ch">Score calculé sur ${plural(s.games, 'partie')} de ton historique, ta maîtrise et les compositions. Ce n’est pas une probabilité de victoire.</p></div>
+  <p class="mute sm" style="margin-top:14px;max-width:70ch">Score calculé sur ${plural(s.games, 'partie')} de ton historique, ta maîtrise, les compositions${S.stats && !s.aram ? ` et ${source(S.stats)}` : ''}. Ce n’est pas une probabilité de victoire.</p></div>
   ${s.enemies.length ? team('Équipe adverse', s.enemies, s, 'r') : '<section class="team r"><h2>Équipe adverse</h2><p class="mute">Cachée dans ce mode</p></section>'}</div>
   ${s.bans.length ? `<div class="bans" aria-label="Champions bannis">${s.bans.map((b) => `<img src="${esc(b.icon)}" alt="${esc(b.name)}" title="${esc(b.name)} (banni)">`).join('')}</div>` : ''}</div>`;
 }
@@ -226,11 +230,16 @@ function gapRow(r) {
   const mx = Math.max(r.me, r.opp, 1e-9); const w = (x) => `${Math.max(0, 100 * x / mx).toFixed(1)}%`;
   return `<div class="gap ${r.score > 0 ? 'good' : ''}"><h3>${ico(r.key)}${esc(r.label)}</h3><div class="pair"><span>Toi</span><i class="i-me" style="width:${w(r.me)}"></i><b>${num(r.me, r.d)}</b><span class="mute">Eux</span><i class="i-opp" style="width:${w(r.opp)}"></i><b class="mute">${num(r.opp, r.d)}</b></div>${r.score < 0 && r.tip ? `<p class="do">${esc(r.tip)}</p>` : ''}</div>`;
 }
+/** Toi face aux joueurs des rangs collectés, à champion et résultat égaux. */
+function peersHtml(r, who) {
+  return r ? `<section style="margin-top:34px"><h2>Face aux ${who} ${tiers(r.tiers)}</h2><p class="mute" style="max-width:76ch;margin-bottom:12px">Tes ${r.n} dernières parties classées solo (${plural(r.w, 'victoire')}). Chacune est comparée à la moyenne des joueurs du même champion, victoires avec victoires et défaites avec défaites. En gras coloré, un écart régulier ; les autres peuvent être dus au hasard.</p>
+    <div class="scroll"><table><thead><tr><th></th><th>Toi</th><th>Eux</th><th>Écart</th></tr></thead><tbody>${r.rows.map((x) => `<tr><td>${esc(x.label)}</td><td class="v ${x.clear ? cls(x.score) : ''}">${num(x.me, x.d)}</td><td>${num(x.ref, x.d)}</td><td>${dv(x.me, x.ref, x.better)}</td></tr>`).join('')}</tbody></table></div></section>` : '';
+}
 const PROF = {
   gank: (p) => gankProfile(p.ganks),
   goal: (p) => goalPage(p),
   sum: (p, who) => `<div class="cols"><section><h2>À travailler en priorité</h2>${byCat(p.trends.items, (x) => note(x, trendFact(x, p.trends), true)) || `<p class="mute">Aucun défaut récurrent sur ${p.trends.total} parties.</p>`}</section>
-    <section><h2>Tes écarts les plus nets avec les autres ${who}</h2>${[...p.weak, ...p.strong].map(gapRow).join('') || '<p class="mute">Aucun écart net pour l’instant. Il faut au moins 8 parties au même rôle.</p>'}</section></div>`,
+    <section><h2>Tes écarts les plus nets avec les autres ${who}</h2>${[...p.weak, ...p.strong].map(gapRow).join('') || '<p class="mute">Aucun écart net pour l’instant. Il faut au moins 8 parties au même rôle.</p>'}</section></div>${peersHtml(p.peers, who)}`,
   deaths: (p, who) => {
     const d = p.deaths; const T = p.toll; const W = { all: [0, 1e9], early: [0, 14], mid: [14, 25], late: [25, 1e9] }[ui.when];
     const pts = d.points.filter((x) => x.t == null || (x.t >= W[0] * 60000 && x.t < W[1] * 60000));
@@ -459,10 +468,10 @@ document.addEventListener('error', (e) => { if (e.target.closest?.('.rank')) e.t
 let majKey = '';
 function majHtml() {
   const u = S.update; const el = document.getElementById('maj'); if (!el || !S.version) return;
-  const key = JSON.stringify([S.version, u]); if (key === majKey) return; majKey = key;
+  const key = JSON.stringify([S.version, u, S.stats]); if (key === majKey) return; majKey = key;
   const link = (t) => `<a href="${esc(u.page || '')}" target="_blank" rel="noopener">${t}</a>`;
   const text = { current: 'À jour.', ready: `Version ${esc(u?.version)} prête : elle s’installera dès que tu ne seras ni en file ni en partie.`, installing: `Installation de la version ${esc(u?.version)}…`, manual: u && `Version ${esc(u.version)} disponible, à ${link('télécharger à la main')}.`, failed: u && `La version ${esc(u.version)} n’a pas démarré sur ce PC : la précédente a été remise.`, error: 'Vérification impossible pour le moment.' }[u?.status] || '';
-  el.innerHTML = `Version ${esc(S.version)}. ${text}${u ? ` <button data-maj="now=1">Vérifier les mises à jour</button><button data-maj="auto=${u.auto ? 0 : 1}">${u.auto ? 'Couper' : 'Activer'} les mises à jour automatiques</button>` : ''}`;
+  el.innerHTML = `Version ${esc(S.version)}. ${S.stats ? `Statistiques : ${source(S.stats)}. ` : ''}${text}${u ? ` <button data-maj="now=1">Vérifier les mises à jour</button><button data-maj="auto=${u.auto ? 0 : 1}">${u.auto ? 'Couper' : 'Activer'} les mises à jour automatiques</button>` : ''}`;
 }
 let quitting = false, build = null, lastGoal;
 let es;
@@ -481,7 +490,7 @@ async function onState(e) {
     if (S.latest && (fresh || !detail)) { if (fresh && S.phase !== 'ChampSelect') { view = 'hist'; ui.game = 'sum'; } await openGame(S.latest); }
     if (!S.latest) { detail = null; sel = null; }
   }
-  if (S.goalAt !== lastGoal) { lastGoal = S.goalAt; await loadList(); }
+  const about = `${S.goalAt}|${S.stats?.matches}`; if (about !== lastGoal) { lastGoal = about; await loadList(); }
   render();
 }
 function listen() {
