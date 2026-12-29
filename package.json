@@ -9,7 +9,7 @@
     "start": "node server.js",
     "demo": "node server.js --demo",
     "test": "node --test test/",
-    "collecte": "node collecte/collecte.js"
+    "collecte": "node lib/collecte.js"
   },
   "engines": {
     "node": ">=20"

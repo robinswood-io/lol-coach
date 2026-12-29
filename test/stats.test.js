@@ -4,15 +4,15 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const http = require('http');
 const champions = require('../lib/champions');
 const stats = require('../lib/stats');
 const { buildProfile, recommend, score } = require('../lib/recommend');
 const runes = require('../lib/runes');
-const { client, KeyError, parseLimits } = require('../collecte/riot');
-const { compact, store, collect, verify, readKey } = require('../collecte/collecte');
+const { client, KeyError, parseLimits } = require('../lib/riot');
+const { compact, store, collect, verify, readKey } = require('../lib/collecte');
 const { peers } = require('../lib/peers');
 const { rng } = require('../demo/mock-client');
+const { start, riotMatch } = require('../demo/faux-riot');
 
 const KEY = 'RGAPI-00000000-0000-0000-0000-000000000000';
 const demo = path.join(__dirname, '..', 'data-demo');
@@ -121,28 +121,11 @@ test('repères : un tank ou une série de défaites ne passent pas pour des déf
 });
 
 // ---------- fausse API Riot ----------
-const POS = stats.ROLES;
-function riotMatch(n, { version = '16.24.712.3344', queueId = 420, gameDuration = 1800, early = false, noRole = false } = {}) {
-  const r = rng(n + 1); const win = r() < 0.5;
-  return { metadata: { matchId: `EUW1_${n}` }, info: { gameVersion: version, queueId, gameDuration, teams: [{ bans: [{ championId: 11 }] }, { bans: [{ championId: -1 }] }],
-    participants: Array.from({ length: 10 }, (_, i) => ({ puuid: `SECRET-${n}-${i}`, riotIdGameName: 'SECRET', championId: 1 + (i % 5) * 10 + Math.floor(r() * 3) + (i > 4 ? 3 : 0), teamPosition: noRole && i === 3 ? '' : POS[i % 5], teamId: i < 5 ? 100 : 200, win: i < 5 === win, gameEndedInEarlySurrender: early,
-      perks: { styles: [{ style: 8000, selections: [{ perk: 8010 }] }, { style: 8400, selections: [] }] }, summoner1Id: 11, summoner2Id: 4, item0: 3071, item1: 0, item2: 0, item3: 0, item4: 0, item5: 0, item6: 3340, kills: 1, deaths: 2, assists: 3, totalMinionsKilled: 10, neutralMinionsKilled: 100, goldEarned: 9000, visionScore: 12, totalDamageDealtToChampions: 8000 })) } };
-}
-/** 3 pages de 30 joueurs ; joueurs voisins : parties en commun. hook peut répondre à la place. */
-async function fakeRiot(t, hook = () => null) {
-  const calls = []; const srv = http.createServer((q, r) => {
-    const [, host, ...rest] = q.url.split('/'); const url = `/${rest.join('/')}`; calls.push({ host, url, key: q.headers['x-riot-token'] });
-    const out = (o, code = 200, h = {}) => { r.writeHead(code, { 'Content-Type': 'application/json', 'X-App-Rate-Limit': '20:1,100:120', ...h }); r.end(JSON.stringify(o)); };
-    const h = hook(url, calls.length); if (h) return out(h.body ?? {}, h.code || 200, h.headers);
-    let m = /entries\/RANKED_SOLO_5x5\/(\w+)\/(\w+)\?page=(\d+)/.exec(url);
-    if (m) { const p = Number(m[3]); const off = POS.length * 1000 * ['I', 'II', 'III', 'IV'].indexOf(m[2]); return out(p > 3 ? [] : Array.from({ length: 30 }, (_, i) => ({ puuid: `P${off + p * 100 + i}`, inactive: i === 0 }))); }
-    m = /by-puuid\/P(\d+)\/ids\?.*count=(\d+)/.exec(url); if (m) return out(Array.from({ length: Number(m[2]) }, (_, i) => `EUW1_${Number(m[1]) * 4 + i}`));
-    m = /matches\/EUW1_(\d+)$/.exec(url); return m ? out(riotMatch(Number(m[1]))) : out({}, 404);
-  });
-  await new Promise((r) => srv.listen(0, '127.0.0.1', r)); t.after(() => { srv.close(); srv.closeAllConnections?.(); });
+async function fakeRiot(t, hook) {
+  const { calls, base, close } = await start({ hook }); t.after(close);
   // Horloge simulée : les attentes sont instantanées, mais comptées.
   const clock = { t: 1e12, slept: 0 }; const now = () => clock.t; const sleep = async (ms) => { clock.t += ms; clock.slept += ms; };
-  const api = client({ key: KEY, base: (host) => `http://127.0.0.1:${srv.address().port}/${host}`, now: () => { clock.t += 1; return clock.t; }, sleep });
+  const api = client({ key: KEY, base: (host) => `${base}/${host}`, now: () => { clock.t += 1; return clock.t; }, sleep });
   return { api, calls, clock, now, sleep };
 }
 
@@ -200,7 +183,8 @@ test('clé : lue malgré du texte autour, vérifiée en quelques appels, jamais 
   for (const b of [`\uFEFF ma clé : ${KEY}\r\n`, Buffer.from(`\uFEFF${KEY}`, 'utf16le')]) { fs.writeFileSync(f, b); assert.equal(readKey(dir), KEY); }
   fs.writeFileSync(f, 'RGAPI-1234'); assert.equal(readKey(dir), null);
   const r = await fakeRiot(t); assert.equal((await verify({ api: r.api, tier: 'BRONZE', now: r.now })).patch, '16.24'); assert.ok(r.calls.length <= 4);
-  const { ALLOWED } = require('../lib/update'); assert.ok(ALLOWED.test('lib/stats.js')); assert.ok(!ALLOWED.test('collecte/collecte.js'));
-  const root = path.join(__dirname, '..'); assert.doesNotMatch(fs.readFileSync(path.join(root, 'installeur', 'paquet.ps1'), 'utf8'), /collecte/); assert.match(fs.readFileSync(path.join(root, '.gitignore'), 'utf8'), /^data\/$/m);
-  for (const d of ['lib', 'public', 'collecte']) for (const e of fs.readdirSync(path.join(root, d))) if (/\.(js|cmd)$/.test(e)) assert.doesNotMatch(fs.readFileSync(path.join(root, d, e), 'utf8'), /RGAPI-[0-9a-f]{8}-/i, e);
+  const { ALLOWED } = require('../lib/update'); for (const f of ['riot', 'collecte', 'pilote', 'stats']) assert.ok(ALLOWED.test(`lib/${f}.js`), f); // une mise à jour les installe
+  for (const f of ['data/cle-riot.txt', 'lib/cle-riot.txt', 'data/stats.json', 'data/collecte.json']) assert.ok(!ALLOWED.test(f), f);
+  const root = path.join(__dirname, '..'); assert.doesNotMatch(fs.readFileSync(path.join(root, 'installeur', 'paquet.ps1'), 'utf8'), /\bdata\b|cle-riot/); assert.match(fs.readFileSync(path.join(root, '.gitignore'), 'utf8'), /^data\/$/m);
+  for (const d of ['lib', 'public', 'demo', 'installeur', '.']) for (const e of fs.readdirSync(path.join(root, d), { withFileTypes: true })) if (e.isFile()) assert.doesNotMatch(fs.readFileSync(path.join(root, d, e.name), 'latin1'), /RGAPI-[0-9a-f]{8}-/i, e.name);
 });

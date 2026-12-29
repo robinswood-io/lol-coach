@@ -15,6 +15,7 @@ UTILISATION
 - Pendant la sélection : la page propose des champions, des runes et un plan de lane.
 - En jeu : un bandeau s'affiche en haut de l'écran. Mets League en mode « Sans bordure ». Il se coupe sur l'accueil, dans « Bandeau en jeu ».
 - Après la partie : l'analyse s'ouvre seule.
+- Paramètres (facultatif) : colle ta propre clé Riot pour te comparer aux joueurs de ton rang. Elle reste sur ton PC et n'est envoyée qu'à Riot.
 - Pour arrêter l'application : lien en bas de la page.
 - « Demarrage auto - activer » la lance avec Windows (facultatif).
 

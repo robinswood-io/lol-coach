@@ -22,6 +22,10 @@
 - Tes morts et tes ganks sur la carte, comparés à ceux de ton adversaire direct.
 - Un objectif suivi de partie en partie et un profil qui se précise avec le temps.
 
+**Statistiques de ton rang** (facultatif)
+- Colle ta propre clé Riot dans les Paramètres : l'application recueille des parties classées de ton rang et du suivant.
+- Elles affinent les picks, les bans et les runes, et comparent ton jeu à celui des joueurs du même rang avec les mêmes champions.
+
 La Faille de l'invocateur est la mieux prise en charge. La partie accélérée et l'ARAM ont des conseils adaptés ; les autres modes sont plus limités.
 
 ## Installer
@@ -49,6 +53,8 @@ L'application vérifie au démarrage, puis toutes les 6 heures, si une nouvelle 
 ## Confidentialité
 
 Tes parties analysées restent dans `app\data`, sur ton PC, sans nom de joueur. L'application se connecte à Internet pour les données et images des champions, et pour chercher les mises à jour.
+
+Si tu ajoutes une clé Riot, elle est enregistrée sur ton PC et n'est envoyée qu'à Riot. Les parties recueillies ne contiennent ni nom ni identifiant de joueur. Ne donne ta clé à personne.
 
 ## Règles de Riot
 

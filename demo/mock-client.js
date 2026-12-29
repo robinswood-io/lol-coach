@@ -114,6 +114,7 @@ async function start(data, dir) {
     [/current-summoner$/, () => ({ puuid: 'demo-puuid', gameName: 'Invocateur Démo', summonerLevel: 214 })],
     [/champion-mastery$/, () => [['Ahri', 412000], ['Syndra', 96000], ['Orianna', 88000], ['Yasuo', 150000], ['Malzahar', 41000], ['Lux', 60000], ['Annie', 12000]].map(([n, p]) => ({ championId: by(n), championPoints: p }))],
     [/current-ranked-stats$/, () => ({ queueMap: { RANKED_SOLO_5x5: { tier: 'GOLD', division: 'II', leaguePoints: 47, wins: 88, losses: 84 } } })],
+    [/region-locale$/, () => ({ region: 'EUW' })],
     [/gameflow-phase$/, () => { clockTick(); return phase; }],
     [/lol-gameflow\/v1\/session$/, () => ({ map: ARAM ? { id: 12, gameMode: 'ARAM' } : { id: 11, gameMode: 'CLASSIC' }, gameData: { gameId: playing, playerChampionSelections: [{ puuid: 'demo-puuid', championId: by('Ahri') }] } })],
     [/recommended-pages\/champion\/(\d+)\//, (m) => PAGES.map((x, i) => ({ ...x, recommendationId: `demo-${m[1]}-${i}`, recommendationChampionId: +m[1] }))],

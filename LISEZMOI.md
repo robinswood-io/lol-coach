@@ -31,14 +31,14 @@ Autres rôles (`lib/roles.js`) : repères, missions, or de retour et plan de lan
 Bilan des conseils (`lib/review.js`) : missions réussies et achats suivis, affichés après la partie. La réussite récente règle la difficulté et la fréquence des missions.
 
 ## Statistiques mondiales (facultatif)
-`collecte/collecte.js` échantillonne des parties classées solo/duo avec ta clé Riot personnelle et les résume par patch dans `data/stats.json` (`lib/stats.js`). L'application relit ce fichier dans la minute et s'en sert pour les picks, les bans, les runes principales et les rôles réels des champions. Sans lui, rien ne change.
+Chacun peut coller sa propre clé Riot dans la page Paramètres. L'application la vérifie (`probe`, `lib/riot.js`), puis lance elle-même la collecte (`lib/pilote.js`) dans un processus à part, en priorité basse. `lib/collecte.js` échantillonne des parties classées solo/duo du serveur du joueur, à son rang et au suivant, et les résume par patch dans `data/stats.json` (`lib/stats.js`). L'application relit ce fichier dans la minute et s'en sert pour les picks, les bans, les runes principales et les rôles réels des champions. Sans lui, rien ne change.
 Le résumé du profil compare aussi ton jeu à celui de ces rangs (`lib/peers.js`) : or, sbires, vision, dégâts, participation et morts, à champion et résultat égaux, sur tes 30 dernières parties classées solo (8 au minimum).
-1. Colle ta clé dans `app\data\cle-riot.txt` (jamais dans le code, une conversation ou GitHub).
-2. Vérifie-la : « Collecter les statistiques.cmd » avec `--verifier`.
-3. Lance « Collecter les statistiques.cmd ». Ctrl+C pour arrêter ; la collecte reprend où elle en était. Options : `--rangs BRONZE,SILVER`, `--objectif 30000`, `--serveur euw1`.
 
-Le rythme est celui d'une clé personnelle (100 requêtes toutes les 2 minutes) : environ 2 500 parties par heure au mieux. Aucun nom ni identifiant de joueur n'est enregistré. Les parties brutes sont dans `data\monde`, un fichier par patch ; les anciens peuvent être supprimés. Un petit échantillon pèse peu, selon un frein calculé sur les données (`prior`), et des statistiques de plus de 2 patchs sont ignorées.
-La collecte n'est pas dans le paquet publié : une clé personnelle ne peut pas servir une application publique. Pour partager ces statistiques, il faut une clé de production.
+La clé est dans `data/cle-riot.txt`, en clair : jamais dans le code, le journal, l'état envoyé à l'interface, une mise à jour ou GitHub. Elle n'est envoyée qu'à `*.api.riotgames.com`. Une clé de développement expire au bout de 24 h : la collecte s'arrête, garde ses parties et attend une nouvelle clé.
+Le rythme est celui d'une clé personnelle (100 requêtes toutes les 2 minutes) : environ 1 500 parties par heure mesurées, soit une vingtaine d'heures pour 30 000. La collecte s'arrête et reprend avec l'application. Aucun nom ni identifiant de joueur n'est enregistré. Les parties brutes sont dans `data/monde`, un fichier par patch ; ceux de plus de 2 patchs sont effacés. Un petit échantillon pèse peu, selon un frein calculé sur les données (`prior`), et des statistiques de plus de 2 patchs sont ignorées.
+À la main : `node lib/collecte.js --verifier`, ou `--rangs BRONZE,SILVER --objectif 30000 --serveur euw1`.
+
+Riot n'autorise pas une clé personnelle ou de développement pour une application ouverte au public, et ne dit rien du cas où chaque joueur utilise la sienne. Une clé de production reste la seule voie prévue pour servir ces statistiques à tout le monde.
 
 ## Réglages
 - Poids des recommandations : `lib/recommend.js` (`score`, `matchup`, `composition`)

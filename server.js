@@ -25,6 +25,7 @@ const live = require('./lib/live');
 const update = require('./lib/update');
 const worldStats = require('./lib/stats');
 const { peers } = require('./lib/peers');
+const pilote = require('./lib/pilote');
 
 const DEMO = process.argv.includes('--demo');
 const AUTO = process.argv.includes('--auto'); // démarré avec Windows : la page s'ouvre quand League se lance
@@ -114,6 +115,14 @@ function setMode(s) {
   const q = s?.gameData?.queue; mode = modes.of({ gameMode: s?.map?.gameMode || q?.gameMode, queueId: q?.id, mapId: s?.map?.id });
   state.mode = { key: mode.key, name: mode.name, rank: mode.rank, band: mode.band };
 }
+
+// ---------- statistiques mondiales : clé et collecte ----------
+let region; // serveur annoncé par le client League
+const pilot = pilote.create({ dir: DATA, log, onChange: (v) => { state.collect = v; } });
+state.collect = pilot.view();
+// En démonstration, aucune clé réelle : seule la fausse API des tests est acceptée.
+const canCollect = !DEMO || !!process.env.LOLCOACH_RIOT;
+const collectTick = () => { if (canCollect) pilot.tick({ patch: worldStats.patchOf(data.version), region, rank: state.me?.rank?.tier }); };
 
 // ---------- récupération des parties ----------
 async function fetchGame(id) {
@@ -349,6 +358,7 @@ async function connect() {
   mastery = await lcu.get(c, '/lol-champion-mastery/v1/local-player/champion-mastery').catch(() => null) || [];
   state.me = { name: who.gameName || who.displayName, level: who.summonerLevel, rank: null };
   await refreshRank().catch(() => {});
+  region = (await lcu.get(c, '/riotclient/region-locale').catch(() => null))?.region || region;
   state.connected = true; state.error = null; retries = 0;
   log('Connecté au client League.');
   if (AUTO && openedFor !== c.pid) { openedFor = c.pid; setTimeout(() => { if (!clients.size) openWindow(); }, 5000); }
@@ -449,7 +459,7 @@ async function loop() {
       if (++misses >= 3 || e.code === 'ECONNREFUSED') disconnect();
     }
     checkUpdate(); applyUpdate();
-    try { loadWorld(); } catch (e) { log(`Statistiques : ${e.message}`); }
+    try { loadWorld(); collectTick(); } catch (e) { log(`Statistiques : ${e.message}`); }
     push();
     await sleep(state.phase === 'ChampSelect' ? SELECT_MS : IDLE_MS);
   }
@@ -505,6 +515,9 @@ const server = http.createServer((req, res) => {
   }
 });
 
+/** Corps d'une requête, limité à ce qu'une clé demande. */
+const body = (req) => new Promise((ok, no) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 2000) { no(new Error('trop long')); req.destroy(); } }); req.on('end', () => ok(b)); req.on('error', no); });
+
 function handle(req, res) {
   // N'accepte que l'interface locale (protection contre les sites tiers).
   const okHosts = [`127.0.0.1:${PORT}`, `localhost:${PORT}`];
@@ -547,6 +560,12 @@ function handle(req, res) {
     if (q.get('auto') === '1' || q.has('page')) Object.assign(runeFollow, { force: true, last: null, wish: null, status: 'idle', error: null });
     return json({ ok: true });
   }
+  // La clé arrive dans le corps, jamais dans l'adresse, et n'est jamais renvoyée.
+  if (url.pathname === '/api/key' && req.method === 'POST') {
+    if (!canCollect) return json({ error: 'demo' }, 409);
+    return void (url.searchParams.has('remove') ? pilot.removeKey() : body(req).then((b) => pilot.setKey(b))).then((r) => { push(); json(r, r.ok ? 200 : 400); }).catch((e) => { log(`Clé Riot : ${e.message}`); if (!res.destroyed) json({ error: 'save' }, 500); });
+  }
+  if (url.pathname === '/api/collect' && req.method === 'POST') return void pilot.setOn(url.searchParams.get('on') === '1').then((r) => { push(); json(r); }).catch((e) => { log(`Collecte : ${e.message}`); json({ error: 'save' }, 500); });
   if (url.pathname === '/api/update' && req.method === 'POST') {
     if (!canUpdate) return json({ error: 'Indisponible' }, 409);
     if (url.searchParams.has('auto')) { state.update.auto = url.searchParams.get('auto') === '1'; fs.writeFileSync(MAJ_FILE, JSON.stringify({ ...majRead(), auto: state.update.auto })); majAt = 0; push(); } else checkUpdate(true);

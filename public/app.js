@@ -18,7 +18,7 @@ const art = (c) => { const id = c?.icon?.match(/(\d+)\.png/)?.[1]; return id ? `
 const seg = (name, opts, val, label) => `<div class="seg" role="group" aria-label="${label}">${Object.entries(opts).map(([k, v]) => `<button data-seg="${name}" data-val="${k}" aria-pressed="${k === val}">${v}</button>`).join('')}</div>`;
 
 let S = {}, view = 'live', list = null, sel = null, detail = null, deadline = null, lastLatest, lastPhase, drawn = '';
-const ui = { prof: 'sum', game: 'sum', when: 'all' };
+const ui = { prof: 'sum', game: 'sum', when: 'all', key: false };
 
 /** Redessine sans perdre la position de la liste ni l'élément actif au clavier. */
 function set(html) {
@@ -239,7 +239,7 @@ const PROF = {
   gank: (p) => gankProfile(p.ganks),
   goal: (p) => goalPage(p),
   sum: (p, who) => `<div class="cols"><section><h2>À travailler en priorité</h2>${byCat(p.trends.items, (x) => note(x, trendFact(x, p.trends), true)) || `<p class="mute">Aucun défaut récurrent sur ${p.trends.total} parties.</p>`}</section>
-    <section><h2>Tes écarts les plus nets avec les autres ${who}</h2>${[...p.weak, ...p.strong].map(gapRow).join('') || '<p class="mute">Aucun écart net pour l’instant. Il faut au moins 8 parties au même rôle.</p>'}</section></div>${peersHtml(p.peers, who)}`,
+    <section><h2>Tes écarts les plus nets avec les autres ${who}</h2>${[...p.weak, ...p.strong].map(gapRow).join('') || '<p class="mute">Aucun écart net pour l’instant. Il faut au moins 8 parties au même rôle.</p>'}</section></div>${peersHtml(p.peers, who)}${S.stats ? '' : peersHint(who)}`,
   deaths: (p, who) => {
     const d = p.deaths; const T = p.toll; const W = { all: [0, 1e9], early: [0, 14], mid: [14, 25], late: [25, 1e9] }[ui.when];
     const pts = d.points.filter((x) => x.t == null || (x.t >= W[0] * 60000 && x.t < W[1] * 60000));
@@ -267,6 +267,53 @@ function prof() {
   return `<div class="head"><div><h1>${ROLE[p.role]}, ${plural(p.n, 'partie')}</h1><p class="mute">${plural(p.w, 'victoire')}, ${plural(p.n - p.w, 'défaite')}. Comparé aux ${who} que tu as affrontés.</p></div>${wl(list.games.filter((g) => g.role === p.role && !g.mode).slice(0, p.n))}
   ${seg('prof', { sum: 'Résumé', goal: 'Objectif', deaths: 'Morts', ...(p.ganks ? { gank: 'Ganks' } : {}), champs: 'Champions', all: 'Statistiques' }, ui.prof === 'gank' && !p.ganks ? (ui.prof = 'sum') : ui.prof, 'Partie du profil')}</div>${PROF[ui.prof](p, who)}`;
 }
+
+/** Sans statistiques, dit comment obtenir la comparaison, ou qu'elle arrive. */
+const peersHint = (who) => `<p class="mute" style="margin-top:34px">${S.collect?.status === 'running' ? `La comparaison avec les ${who} de ton rang apparaîtra après 500 parties recueillies.` : `Pour te comparer aux ${who} de ton rang, <button class="lk2" data-v="set">${S.collect?.key ? 'relance la collecte dans les paramètres' : 'ajoute ta clé Riot dans les paramètres'}</button>.`}</p>`;
+
+// ---------- paramètres ----------
+const PORTAL = '<a href="https://developer.riotgames.com/" target="_blank" rel="noopener">developer.riotgames.com</a>';
+const KEY_ERROR = {
+  format: 'Ce texte ne contient pas de clé Riot complète. Elle commence par RGAPI- et compte 42 caractères.',
+  refused: 'Riot refuse cette clé : elle a expiré ou a été remplacée. Copies-en une nouvelle sur le portail.',
+  network: 'Riot ne répond pas. Vérifie ta connexion, puis réessaie.',
+  demo: 'Indisponible en démonstration.', save: 'La clé n’a pas pu être enregistrée sur ce PC.',
+};
+const keyForm = () => `<form id="keyform"><label for="key">Ta clé Riot</label><div class="kf"><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="RGAPI-…" aria-describedby="keymsg"><button class="btn go">Vérifier et enregistrer</button></div><p id="keymsg" class="down" role="alert"></p></form>`;
+const GUIDE = `<ol class="guide"><li>Connecte-toi sur ${PORTAL} avec ton compte Riot.</li><li>Copie la clé affichée sur la page d’accueil du portail. Elle est gratuite et valable 24 h, le temps de recueillir assez de parties pour un patch.</li><li>Colle-la ici. La collecte démarre toute seule et reprend là où elle en était.</li></ol>`;
+const SAFE = '<p class="mute sm">Ta clé est personnelle : ne la donne à personne. Elle est enregistrée sur ce PC, dans le dossier de l’application, et n’est envoyée qu’à Riot. La collecte ne garde ni nom ni identifiant de joueur.</p>';
+const about = (min) => (min < 90 ? `${Math.max(1, Math.round(min))} min` : `${Math.round(min / 60)} h`);
+/** Où en est la collecte, en une phrase. */
+function collectText(c) {
+  const n = c.matches == null ? '' : `${num(c.matches, 0)} parties sur ${num(c.target, 0)}`;
+  return {
+    off: 'Collecte arrêtée. Les statistiques déjà recueillies restent utilisées.',
+    running: n ? `${n} pour le patch ${esc(c.patch)}, encore ${about((c.target - c.matches) / (c.perMin || 25))} environ. ${c.matches < 500 ? 'Les chiffres servent à partir de 500 parties' : c.matches < 10000 ? 'Les chiffres servent déjà, et deviennent solides vers 10 000 parties' : 'Les chiffres sont déjà solides'}. Tu peux jouer pendant ce temps.` : 'Démarrage de la collecte…',
+    noserver: 'Ouvre League une fois : l’application doit connaître ton serveur et ton rang.',
+    done: `Terminé pour le patch ${esc(c.patch)} : ${n}. La collecte repartira au prochain patch.`,
+    pause: `${n}. Aucune nouvelle partie pour l’instant : nouvel essai dans une heure.`,
+    wait: `Interrompue : ${esc(c.error)}. Nouvel essai dans quelques minutes.`,
+  }[c.status] || '';
+}
+function settings() {
+  const c = S.collect; if (!c) return '';
+  const intro = '<h1 style="font-size:30px;margin-bottom:22px">Paramètres</h1><h2>Statistiques de ton rang</h2><p>Avec une clé Riot, l’application recueille des parties classées de ton rang et du suivant. Elle s’en sert pour les picks, les bans, les runes et la comparaison de ton profil. C’est facultatif : sans clé, tout le reste fonctionne.</p>';
+  if (!c.key) return `<section class="set">${intro}${GUIDE}${keyForm()}${SAFE}</section>`;
+  if (c.status === 'refused') return `<section class="set">${intro}<p class="warn" style="margin-top:16px">Riot n’accepte plus ta clé. Une clé de développement expire au bout de 24 h. Les statistiques déjà recueillies restent utilisées.</p>${GUIDE}${keyForm()}${SAFE}<button class="lk2" data-key="remove">Supprimer la clé</button></section>`;
+  return `<section class="set">${intro}<div class="bs" style="margin-top:20px">${seg('collect', { on: 'Collecte activée', off: 'Arrêtée' }, c.on ? 'on' : 'off', 'Collecte des statistiques')}</div>
+  ${c.on && c.matches != null ? `<div class="load" role="progressbar" aria-label="Avancement de la collecte" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, Math.floor((100 * c.matches) / c.target))}"><i style="width:${Math.min(100, (100 * c.matches) / c.target).toFixed(1)}%"></i></div>` : ''}
+  <p role="status">${collectText(c)}</p>${c.tiers && c.on ? `<p class="mute">Rangs recueillis : ${tiers(c.tiers)}, d’après ton rang en solo/duo.</p>` : ''}
+  <h2 style="margin-top:34px">Clé Riot</h2>${ui.key ? `${GUIDE}${keyForm()}` : '<p>Une clé est enregistrée sur ce PC.</p>'}
+  <p style="margin:12px 0"><button class="lk2" data-key="${ui.key ? 'cancel' : 'replace'}">${ui.key ? 'Annuler' : 'Remplacer la clé'}</button> &nbsp; <button class="lk2" data-key="remove">Supprimer la clé</button></p>${SAFE}</section>`;
+}
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'keyform') return; e.preventDefault();
+  const input = $('#key'); const b = e.target.querySelector('button'); const msg = $('#keymsg'); if (b.disabled) return;
+  b.disabled = true; msg.textContent = ''; b.textContent = 'Vérification…';
+  const r = await fetch('/api/key', { method: 'POST', body: input.value }).then((x) => x.json()).catch(() => ({ error: 'network' }));
+  b.disabled = false; b.textContent = 'Vérifier et enregistrer';
+  if (r.ok) { input.value = ''; ui.key = false; drawn = ''; render(); } else { msg.textContent = KEY_ERROR[r.error] || KEY_ERROR.network; input.focus(); }
+});
 
 // ---------- parties ----------
 function hist() {
@@ -427,7 +474,10 @@ document.addEventListener('pointerover', (e) => {
 function render() {
   if ($('#demo')) $('#demo').hidden = !S.demo; $('#status').innerHTML = status(); $('#error').textContent = S.error || '';
   document.querySelectorAll('nav button').forEach((b) => b.setAttribute('aria-current', b.dataset.v === view));
-  set(view === 'live' ? live() : view === 'prof' ? prof() : hist()); clock();
+  const off = S.collect?.status === 'refused'; const tab = $('nav [data-v=set]'); tab.classList.toggle('alert', off); tab.title = off ? 'Ta clé Riot a expiré' : '';
+  // Une clé en cours de saisie n'est jamais effacée par une mise à jour de la page.
+  if (!(view === 'set' && $('#key') && ($('#key').value || document.activeElement === $('#key')) && drawn)) set(view === 'live' ? live() : view === 'prof' ? prof() : view === 'set' ? settings() : hist());
+  clock();
 }
 function clock() {
   const n = $('#n'); if (!n || !S.select) return;
@@ -448,11 +498,13 @@ document.addEventListener('click', async (e) => {
   const d = b.dataset;
   if (d.quit != null) { quitting = true; await fetch('/api/quit', { method: 'POST' }).catch(() => {}); return; }
   if (d.maj) { b.disabled = true; await fetch('/api/update?' + d.maj, { method: 'POST' }).catch(() => {}); return; }
+  if (d.key) { if (d.key === 'remove') { b.disabled = true; await fetch('/api/key?remove=1', { method: 'POST' }).catch(() => {}); } ui.key = d.key === 'replace'; drawn = ''; render(); return; }
   if (d.runes) { b.disabled = true; await fetch('/api/runes?' + d.runes, { method: 'POST' }).catch(() => {}); return; }
   if (d.goal) { b.disabled = true; await fetch('/api/goal/next', { method: 'POST' }); await loadList(); render(); return; }
   if (d.v) { view = d.v; if (view === 'hist' && !detail && S.latest) await openGame(S.latest); render(); scrollTo(0, 0); }
   if (d.g) { view = 'hist'; await openGame(Number(d.g)); scrollTo(0, 0); }
   if (d.seg === 'band' || d.seg === 'bandpos') fetch(`/api/overlay?${d.seg === 'band' ? 'on' : 'pos'}=${d.val}`, { method: 'POST' });
+  else if (d.seg === 'collect') fetch('/api/collect?on=' + (d.val === 'on' ? 1 : 0), { method: 'POST' });
   else if (d.seg === 'role') fetch('/api/role?r=' + d.val, { method: 'POST' });
   else if (d.seg) { ui[d.seg] = d.val; render(); }
 });
