@@ -58,7 +58,7 @@ Si tu ajoutes une clé Riot, elle est enregistrée sur ton PC et n'est envoyée 
 
 ## Règles de Riot
 
-- L'application n'est ni approuvée ni enregistrée par Riot Games.
+- Riot Games n'a ni validé ni approuvé l'application pour un usage public.
 - Elle n'utilise pas la position des adversaires ni leurs temps de réapparition, et ne joue rien à ta place.
 - Le bandeau en jeu n'est pas garanti sans risque pour ton compte. Il se désactive sur l'accueil.
 
