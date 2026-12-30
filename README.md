@@ -9,6 +9,7 @@
 **Pendant la sélection des champions**
 - Suggère des picks d'après ton historique, ta maîtrise et les deux équipes, à mesure que les champions se dévoilent.
 - Adapte les runes recommandées par Riot aux deux équipes. Si tu l'actives, elle les charge dans une page « LoL Coach », toujours la même.
+- Suggère des champions adaptés à ton style de jeu, d'après tes parties et celles de ton rang (avec ta clé Riot).
 - Trace l'évolution de tes LP en classée solo/duo, partie par partie.
 - Montre les sorts d'invocateur les plus joués et l'ordre des compétences recommandé par Riot. Si tu l'actives, elle choisit les deux sorts dans League, sans changer leurs touches.
 - Propose un premier clear en jungle, ou un plan de lane aux autres rôles.

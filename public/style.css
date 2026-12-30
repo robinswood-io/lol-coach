@@ -186,6 +186,7 @@ td img{width:32px;height:32px;border-radius:6px;display:inline-block;vertical-al
 .hero h1{font-size:32px}.hero .kda{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:flex-end}
 .fig .num{font-size:27px;display:block}.fig{font-size:13.5px;color:var(--mute)}.fig .num{color:var(--ink)}
 .items{display:flex;gap:5px}.items img{width:36px;height:36px;border-radius:6px}
+.sty>p{max-width:82ch}.sty .cols{margin-top:18px}.sty .cols h3{font-size:16.5px;margin-bottom:4px}.sty>.sm{margin-top:16px}.sty .pick h3{margin:0}.sty .pick h3+p{margin:2px 0 6px}
 .figs{display:flex;flex-wrap:wrap;gap:10px 40px;margin-bottom:22px}.figs .num.up{color:var(--up)}.figs .num.down{color:var(--down)}
 .chart{position:relative}.chart svg{display:block;width:100%;height:auto;overflow:visible}
 .chart text{fill:var(--mute);font:12.5px "Segoe UI",sans-serif}

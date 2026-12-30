@@ -16,6 +16,7 @@ const runePage = require('./lib/runepage');
 const spells = require('./lib/spells');
 const skillData = require('./lib/skills');
 const lp = require('./lib/lp');
+const style = require('./lib/style');
 const clear = require('./lib/clear');
 const missions = require('./lib/missions');
 const bandView = require('./lib/band');
@@ -279,6 +280,11 @@ async function updateLobby() {
   state.slots = out; lobbyKey = key;
 }
 /** Contexte du bilan des picks, recalculé seulement quand l'historique change. */
+/** Ton style à ce rôle, recalculé quand tes parties ou les statistiques changent. */
+let styleCache = {}; function styleOf(role) {
+  const l = sorted(); const sig = `${role}:${l.length}:${l[0]?.gameId}:${worldAt}`; if (styleCache.sig !== sig) styleCache = { sig, value: style.profile(l, role, world) };
+  return styleCache.value;
+}
 let pickCache = null; let suggested = null; // suggested : dernières suggestions affichées avant une partie
 function pickCtx(key) {
   const l = sorted(key); const sig = `${key}:${l.length}:${l[0]?.gameId}:${stale.size}:${l.filter((g) => g.draft).length}:${loadedAt}`;
@@ -294,7 +300,7 @@ async function updateSelect() {
   const st = readSession(s, data, roleOverride); st.short = mode.short;
   if (!mode.roles) st.role = null;
   const mine = buildProfile(sorted(mode.key), mastery, null);
-  const r = recommend(st, { profile: mine, data, pickable: pickable.ids, factors: mode.lane ? pickCtx('SR').factors : {}, stats: mode.lane ? world : null });
+  const r = recommend(st, { profile: mine, data, pickable: pickable.ids, factors: mode.lane ? pickCtx('SR').factors : {}, stats: mode.lane ? world : null, style: mode.lane && st.role ? styleOf(st.role) : null });
   if (st.step !== 'locked' && r.picks.length) suggested = { at: Date.now(), ids: r.picks.map((x) => x.id) };
   const slim = (x) => { const c = data.byId.get(x.championId); return { name: c?.name || null, icon: c?.icon || null, role: x.role, intent: !!x.intent }; };
   const mineId = st.me.championId || st.me.intent;
@@ -518,6 +524,7 @@ function gameList() {
     p.champs = p.champs.map((c) => ({ ...c, ...pick(c.id) }));
     p.deaths.killers = p.deaths.killers.map((k) => ({ ...k, ...pick(k.id) }));
     p.peers = peers(all, p.role, world);
+    p.style = style.view(styleOf(p.role), { stats: world, data, games: all, mastery });
   }
   return {
     games: everything().slice(0, 40).map((g) => withInfo({ mode: label(g), gameId: g.gameId, date: g.date, win: g.win, k: g.k, d: g.d, a: g.a, role: g.role, mapId: g.mapId, championId: g.championId, m: g.m })),

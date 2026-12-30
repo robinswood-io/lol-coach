@@ -264,9 +264,9 @@ const PROF = {
     <section><h2>Dans quelles conditions</h2><ul class="facts">${[['Contre 3 adversaires ou plus', d.outnumbered], ['En un contre un', d.solo], ['Une tourelle tombe dans les 45 s', d.tower], ['L’adversaire prend un objectif dans les 45 s', d.objective]].map(row).join('')}</ul></section>
     ${d.killers.length ? `<section><h2>Champions qui te tuent le plus</h2>${d.killers.map((k) => `<div class="cr">${img(k)}<span>${esc(k.name)}</span><span class="mute">${k.n} fois</span></div>`).join('')}</section>` : ''}</div></div>`;
   },
-  champs: (p) => {
+  champs: (p, who) => {
     const F = { csMin: ['Sbires par minute', 1, 1], kp: ['Participation aux éliminations (%)', 0, 1], deaths: ['Morts', 1, -1], visionMin: ['Vision par minute', 2, 1], gd15: ['Écart d’or à 15 min', 0, 1] };
-    return `<div class="stack"><section><h2>Tes champions</h2><div class="scroll"><table><thead><tr><th></th><th>Bilan</th><th>KDA</th><th>Sbires/min</th><th>Participation</th><th>Écart d’or à 15 min</th><th>Dégâts/min</th></tr></thead><tbody>${p.champs.map((c) => `<tr><td>${img(c)}${esc(c.name)}</td><td>${c.w} V, ${c.n - c.w} D</td><td>${num(c.kda)}</td><td>${num(c.csMin)}</td><td>${num(c.kp, 0)} %</td><td class="${cls(c.gd15)}">${c.gd15 == null ? '–' : sign(Math.round(c.gd15))}</td><td>${num(c.dmgMin, 0)}</td></tr>`).join('')}</tbody></table></div></section>
+    return `<div class="stack">${styleHtml(p.style, who)}<section><h2>Tes champions</h2><div class="scroll"><table><thead><tr><th></th><th>Bilan</th><th>KDA</th><th>Sbires/min</th><th>Participation</th><th>Écart d’or à 15 min</th><th>Dégâts/min</th></tr></thead><tbody>${p.champs.map((c) => `<tr><td>${img(c)}${esc(c.name)}</td><td>${c.w} V, ${c.n - c.w} D</td><td>${num(c.kda)}</td><td>${num(c.csMin)}</td><td>${num(c.kp, 0)} %</td><td class="${cls(c.gd15)}">${c.gd15 == null ? '–' : sign(Math.round(c.gd15))}</td><td>${num(c.dmgMin, 0)}</td></tr>`).join('')}</tbody></table></div></section>
     ${picksHtml(list.picks)}
     ${p.form ? `<section style="max-width:760px"><h2>Tes 5 dernières parties face aux précédentes</h2><div class="scroll"><table><thead><tr><th></th><th>5 dernières</th><th>Avant</th><th>Évolution</th></tr></thead><tbody>${p.form.map((f) => `<tr><td>${F[f.key][0]}</td><td class="v">${num(f.last, F[f.key][1])}</td><td>${num(f.before, F[f.key][1])}</td><td>${dv(f.last, f.before, F[f.key][2])}</td></tr>`).join('')}</tbody></table></div></section>` : ''}</div>`;
   },
@@ -281,6 +281,18 @@ function prof() {
   ${seg('prof', { sum: 'Résumé', lp: 'LP', goal: 'Objectif', deaths: 'Morts', ...(p.ganks ? { gank: 'Ganks' } : {}), champs: 'Champions', all: 'Statistiques' }, ui.prof === 'gank' && !p.ganks ? (ui.prof = 'sum') : ui.prof, 'Partie du profil')}</div>${PROF[ui.prof](p, who)}`;
 }
 
+/** Champions adaptés à ton style. */
+const CLASS = { tank: 'Tank', fighter: 'Combattant', mage: 'Mage', assassin: 'Assassin', marksman: 'Tireur', support: 'Support' };
+const andList = (l) => l.join(', ').replace(/, ([^,]*)$/, ' et $1');
+function styleHtml(s, who) {
+  if (!s) return S.stats ? `<section><h2>Champions adaptés à ton style</h2><p class="mute">Il faut au moins 10 classées solo/duo à ton rôle, et assez de parties recueillies à ton rang. Cette liste apparaîtra toute seule.</p></section>` : '';
+  const said = s.traits.filter((t) => t.clear).map((t) => t.text); const card = (x) => `<article class="pick">${img(x)}<div><h3>${esc(x.name)}</h3><p class="mute sm">${[x.classes.map((c) => CLASS[c] || c).join(' et ').replace(/ et (.)/, (_, c) => ' et ' + c.toLowerCase()), x.hard ? `difficulté ${x.hard} sur 3` : '', x.played ? `${x.played.w} V, ${x.played.n - x.played.w} D avec toi` : ''].filter(Boolean).join(' · ')}</p>${why(x, 3)}</div><div class="num" title="Points de victoire estimés">${sign(x.total)}</div></article>`;
+  const col = (t, l, none) => `<div><h3>${t}</h3>${l.map(card).join('') || `<p class="mute">${none}</p>`}</div>`;
+  return `<section class="sty"><h2>Champions adaptés à ton style</h2><p>${said.length ? `À champion et résultat égaux, ${andList(said)} que les autres ${who} de ton rang. Voici les champions qui gagnent quand même avec ce jeu.` : `Tu joues à peu près comme les autres ${who} de ton rang, donc ton style n’écarte aucun champion. Voici ceux qui gagnent le plus à ce rôle.`}</p>
+  <div class="cols">${col('À essayer', s.learn, 'Aucun nouveau champion ne ressort nettement.')}${col('Que tu joues déjà', s.known, 'Aucun de tes champions ne ressort nettement.')}</div>
+  ${s.avoid.length ? `<div class="cols av">${col('Moins faits pour toi', s.avoid, '')}</div>` : ''}
+  <p class="mute sm">Chiffre à droite : points de victoire estimés face à un champion moyen, d’après ${s.n} de tes classées solo et ${num(S.stats?.matches, 0)} parties de ton rang. C’est une tendance, pas une garantie, et un nouveau champion demande quelques parties d’adaptation. La liste suit ton jeu actuel et change avec lui.</p></section>`;
+}
 /** Sans statistiques, dit comment obtenir la comparaison, ou qu'elle arrive. */
 const peersHint = (who) => `<p class="mute" style="margin-top:34px">${S.collect?.status === 'running' ? `La comparaison avec les ${who} de ton rang apparaîtra après 500 parties recueillies.` : `Pour te comparer aux ${who} de ton rang, <button class="lk2" data-v="set">${S.collect?.key ? 'relance la collecte dans les paramètres' : 'ajoute ta clé Riot dans les paramètres'}</button>.`}</p>`;
 
