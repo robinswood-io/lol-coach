@@ -215,6 +215,7 @@ td img{width:32px;height:32px;border-radius:6px;display:inline-block;vertical-al
 .load{height:6px;max-width:420px;margin:18px 0;border-radius:3px;background:#ffffff1f;overflow:hidden}
 .load i{display:block;height:100%;background:#f0b84a;transition:width .3s}
 .imp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:-2px 0 14px}.imp .btn{margin:0}.imp .sm{flex:1 1 280px}.btn.go{background:var(--upf);color:#0e1420;font-weight:600}.lk2{text-decoration:underline;text-underline-offset:3px;font-size:14px;padding:4px 0}.lk2:hover{color:var(--ink)}
+.kit{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px 34px}.kit h3{font-size:16px;margin-bottom:10px}.kit .imp{margin:0 0 12px}.sp+.sp{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.sp p,.sk+p{margin-top:6px}.sk{display:flex;align-items:center;gap:10px}.sk .rune{font-size:18px}.sk .rune img{width:36px;height:36px;border-radius:8px}.sk i{font-style:normal;font-size:20px;color:var(--mute)}
 .runes h2 small{margin-left:8px;font-size:13px;font-weight:400}
 .rune.new{padding:3px 10px 3px 4px;border-radius:8px;outline:1.5px solid #f0b84a;color:var(--ink)}
 .rune.new small{color:var(--mute);font-size:12px}

@@ -12,7 +12,7 @@ PREMIER LANCEMENT
 L'application analyse d'abord tes 20 dernières parties, directement dans ton client League (moins d'une minute en général). Ensuite, elle passe en direct. Tous les conseils partent de tes vraies parties.
 
 UTILISATION
-- Pendant la sélection : la page propose des champions, des runes et un plan de lane.
+- Pendant la sélection : la page propose des champions, des runes, des sorts d'invocateur, un ordre des compétences et un plan de lane.
 - En jeu : un bandeau s'affiche en haut de l'écran. Mets League en mode « Sans bordure ». Il se coupe sur l'accueil, dans « Bandeau en jeu ».
 - Après la partie : l'analyse s'ouvre seule.
 - Paramètres (facultatif) : colle ta propre clé Riot pour te comparer aux joueurs de ton rang. Elle reste sur ton PC et n'est envoyée qu'à Riot.
@@ -20,7 +20,7 @@ UTILISATION
 - « Demarrage auto - activer » la lance avec Windows (facultatif).
 
 À SAVOIR
-- L'application ne choisit et ne bannit aucun champion. Elle n'écrit qu'une chose dans le client League : sa page de runes « LoL Coach », et seulement si tu actives l'import.
+- L'application ne choisit et ne bannit aucun champion. Elle n'écrit que deux choses dans le client League, et seulement si tu actives chaque import : sa page de runes « LoL Coach » et tes deux sorts d'invocateur.
 - Elle se met à jour toute seule depuis GitHub, quand tu n'es ni en file ni en partie. Cela se coupe en bas de la page.
 - Tes parties analysées restent sur ton PC, dans app\data. Seules les données publiques des champions et des objets sont téléchargées.
 - Les conseils et leurs seuils sont des choix de l'application, réglés surtout sur les parties d'un joueur de jungle classé Bronze.

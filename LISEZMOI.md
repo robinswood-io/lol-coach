@@ -8,7 +8,7 @@ Tes données sont dans `app\data`. Pour désinstaller : arrête l'application, l
 Pour installer une nouvelle version : `installeur\installer.ps1` dans le dossier de développement. Tes données sont conservées.
 
 ## Fonctionnement
-L'application interroge l'API locale du client League (127.0.0.1), en lecture seule, sauf pour la page de runes « LoL Coach » si tu valides l'import (`lib/runepage.js`). Elle ne pick pas, ne ban pas et n'analyse pas les autres joueurs.
+L'application interroge l'API locale du client League (127.0.0.1), en lecture seule, sauf pour la page de runes « LoL Coach » (`lib/runepage.js`) et tes deux sorts d'invocateur (`lib/spells.js`), si tu valides chacun de ces imports. Elle ne pick pas, ne ban pas et n'analyse pas les autres joueurs.
 Pendant la partie, elle enregistre toutes les 5 secondes tes propres données (or, niveau, objets, morts) pour l'analyse d'après-partie, sans rien afficher en jeu.
 Les conseils te comparent à tes adversaires directs réels. Avec moins de 8 parties au même rôle, les médianes mesurées par rôle (`lib/roles.js`) les remplacent.
 Les analyses sont gardées dans `data/`, sans nom de joueur. Seules les données publiques des champions sont téléchargées.
@@ -21,6 +21,9 @@ Bilan du pick (`lib/pick.js`) : après chaque partie, compare ton champion aux a
 
 Runes (`lib/runes.js`) : pages recommandées par Riot, classées selon les deux équipes et tes résultats. Jusqu'à 3 runes par page sont remplacées par une autre du même emplacement quand la partie s'y prête (`value`, `MARGIN`).
 
+Sorts (`lib/spells.js`) : la paire la plus jouée à ton rang pour ce champion et ce rôle, une seconde si elle est courante (15 % des parties), sinon le choix de Riot. L'import garde chaque sort à sa touche et s'arrête si tu changes tes sorts toi-même.
+Compétences (`lib/skills.js`) : ordre recommandé par Riot pour ce champion et ce rôle, lu dans les fichiers publics du jeu et gardé dans `data/competences.json` pour le patch en cours.
+
 Achats (`lib/buy.js`) : objets habituels par type de champion et poids de chaque critère, à ajuster à l'usage.
 
 Allègement (`public/fade.js`) : tout est affiché jusqu'à Or, puis le bandeau retire des aides à chaque palier de rang en solo/duo.
@@ -31,7 +34,7 @@ Autres rôles (`lib/roles.js`) : repères, missions, or de retour et plan de lan
 Bilan des conseils (`lib/review.js`) : missions réussies et achats suivis, affichés après la partie. La réussite récente règle la difficulté et la fréquence des missions.
 
 ## Statistiques mondiales (facultatif)
-Chacun peut coller sa propre clé Riot dans la page Paramètres. L'application la vérifie (`probe`, `lib/riot.js`), puis lance elle-même la collecte (`lib/pilote.js`) dans un processus à part, en priorité basse. `lib/collecte.js` échantillonne des parties classées solo/duo du serveur du joueur, à son rang et au suivant, et les résume par patch dans `data/stats.json` (`lib/stats.js`). L'application relit ce fichier dans la minute et s'en sert pour les picks, les bans, les runes principales et les rôles réels des champions. Sans lui, rien ne change.
+Chacun peut coller sa propre clé Riot dans la page Paramètres. L'application la vérifie (`probe`, `lib/riot.js`), puis lance elle-même la collecte (`lib/pilote.js`) dans un processus à part, en priorité basse. `lib/collecte.js` échantillonne des parties classées solo/duo du serveur du joueur, à son rang et au suivant, et les résume par patch dans `data/stats.json` (`lib/stats.js`). L'application relit ce fichier dans la minute et s'en sert pour les picks, les bans, les runes principales, les sorts d'invocateur et les rôles réels des champions. Sans lui, rien ne change.
 Le résumé du profil compare aussi ton jeu à celui de ces rangs (`lib/peers.js`) : or, sbires, vision, dégâts, participation et morts, à champion et résultat égaux, sur tes 30 dernières parties classées solo (8 au minimum).
 
 La clé est dans `data/cle-riot.txt`, en clair : jamais dans le code, le journal, l'état envoyé à l'interface, une mise à jour ou GitHub. Elle n'est envoyée qu'à `*.api.riotgames.com`. Une clé de développement expire au bout de 24 h : la collecte s'arrête, garde ses parties et attend une nouvelle clé.

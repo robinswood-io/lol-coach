@@ -2,7 +2,7 @@
 // Commun au serveur et à la page. Chaque palier retire « off » en plus de ce que les précédents ont déjà retiré.
 const FADE = [
   { tiers: [], name: 'Jusqu’à Or', off: [], text: 'Tout est affiché' },
-  { tiers: ['PLATINUM'], name: 'Platine', off: ['clear', 'gank', 'help'], text: 'Sans le premier clear, les ganks ni l’allié en avance' },
+  { tiers: ['PLATINUM'], name: 'Platine', off: ['clear', 'gank', 'help'], text: 'Sans le premier clear, les compétences, les ganks ni l’allié en avance' },
   { tiers: ['EMERALD'], name: 'Émeraude', off: ['avoid', 'alert'], text: 'Sans l’adversaire dangereux ni les alertes' },
   { tiers: ['DIAMOND'], name: 'Diamant', off: ['buy'], text: 'Sans les achats conseillés' },
   { tiers: ['MASTER', 'GRANDMASTER', 'CHALLENGER'], name: 'Maître et plus', off: ['mission'], text: 'Seulement ton objectif suivi' },

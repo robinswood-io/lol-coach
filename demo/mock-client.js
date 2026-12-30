@@ -84,7 +84,7 @@ async function start(data, dir) {
   const T = { select: 68, game: 76, end: 100 };
   let t0 = Date.now();
   let phase = 'ChampSelect';
-  let playing = null;
+  let playing = null; let duo = [12, 4]; // sorts du joueur : Téléportation sur D, Saut éclair sur F
   function clockTick() {
     const t = (Date.now() - t0) / 1000;
     if (t < T.select) phase = 'ChampSelect';
@@ -102,7 +102,7 @@ async function start(data, dir) {
     const cur = past[past.length - 1]; const nextStep = [14, 34, 54, T.select].find((x) => x > t) || T.select;
     return {
       localPlayerCellId: 2, benchEnabled: ARAM, benchChampions: ARAM ? ['Lux', 'Garen', 'Ziggs', 'Jinx'].map((n) => ({ championId: by(n) })) : [],
-      myTeam: ROLES.map((role, i) => ({ cellId: i, assignedPosition: ARAM ? '' : pos[role], championId: role === 'MIDDLE' ? (did('lock') ? by('Ahri') : 0) : slot('a', role), championPickIntent: role === 'MIDDLE' ? by('Yasuo') : 0 })),
+      myTeam: ROLES.map((role, i) => ({ cellId: i, assignedPosition: ARAM ? '' : pos[role], championId: role === 'MIDDLE' ? (did('lock') ? by('Ahri') : 0) : slot('a', role), championPickIntent: role === 'MIDDLE' ? by('Yasuo') : 0, ...(role === 'MIDDLE' ? { spell1Id: duo[0], spell2Id: duo[1] } : {}) })),
       theirTeam: ROLES.map((role, i) => ({ cellId: i + 5, assignedPosition: '', championId: slot('e', role) })),
       bans: did('bans') ? { myTeamBans: [by('Yone'), by('Darius')], theirTeamBans: [by('Orianna'), by('Katarina')] } : { myTeamBans: [], theirTeamBans: [] },
       actions: [[{ actorCellId: 2, type: 'ban', championId: did('bans') ? by('Yone') : 0, completed: did('bans'), isInProgress: did('ban') && !did('bans') }],
@@ -133,6 +133,7 @@ async function start(data, dir) {
     return { activePlayer: { riotId: 'Demo#1', currentGold: Math.round((t * 6) % 1500), level: 5 }, gameData: ARAM ? { gameTime: t, gameMode: 'ARAM', mapNumber: 12 } : { gameTime: t }, allPlayers: [['Zed', 'MIDDLE', 6], ['Vi', 'JUNGLE', 2], ['Caitlyn', 'BOTTOM', 1]].map(([championName, position, kills]) => ({ riotId: championName, championName, position, team: 'CHAOS', scores: { kills, deaths: 1, assists: 1 } })).concat([['Garen', 'TOP', 1], ['Lee Sin', 'JUNGLE', 3]].map(([championName, position, kills]) => ({ riotId: championName, championName, position, team: 'ORDER', scores: { kills, deaths: 1, assists: 1 } })), [{ riotId: 'Demo#1', championName: 'Ahri', position: 'MIDDLE', team: 'ORDER', isDead: t % 300 < 40, items: itemsNow, scores: { creepScore: Math.round(t / 9), deaths: t > 300 ? 1 : 0 } }]) };
   }]);
   const srv = http.createServer((req, res) => {
+    if (req.method === 'PATCH' && /session\/my-selection$/.test(req.url)) { let b = ''; req.on('data', (x) => { b += x; }); req.on('end', () => { const o = JSON.parse(b); duo = [o.spell1Id, o.spell2Id]; res.writeHead(204); res.end(); }); return; }
     for (const [re, fn] of routes) {
       const m = req.url.match(re); if (!m) continue;
       const o = fn(m); if (o === undefined) break;

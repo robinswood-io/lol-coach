@@ -13,6 +13,8 @@ const coachProfile = (all) => profile(all, data?.byId);
 const goals = require('./lib/goals');
 const runes = require('./lib/runes');
 const runePage = require('./lib/runepage');
+const spells = require('./lib/spells');
+const skillData = require('./lib/skills');
 const clear = require('./lib/clear');
 const missions = require('./lib/missions');
 const bandView = require('./lib/band');
@@ -203,7 +205,19 @@ async function loadPerks() {
 // Import dans le client : validé une fois par le joueur, puis actif à chaque partie jusqu'à ce qu'il le coupe.
 const RUNE_FILE = path.join(DATA, 'runes.json');
 let runeAuto = false; let runeFollow = runePage.start();
-try { runeAuto = JSON.parse(fs.readFileSync(RUNE_FILE, 'utf8')).auto === true; } catch { /* jamais validé */ }
+let spellAuto = false; let spellFollow = spells.start(); // validé à part : accepter les runes n'accepte pas les sorts
+try { const x = JSON.parse(fs.readFileSync(RUNE_FILE, 'utf8')); runeAuto = x.auto === true; spellAuto = x.spells === true; } catch { /* jamais validé */ }
+const saveImports = () => fs.writeFileSync(RUNE_FILE, JSON.stringify({ auto: runeAuto, spells: spellAuto }));
+/** Ordre des compétences du patch en cours, relu quand le patch change. */
+let skillBook = null; const skills = () => (skillBook?.version === data.version ? skillBook : (skillBook = skillData.create({ dir: DATA, version: data.version })));
+async function importSpells(set, st, mineId, session) {
+  if (!set) return null; const own = set.own ? set.spells : null; const was = spellFollow.status;
+  // Rôle inconnu sur une carte à rôles : rien n'est écrit sans un clic, le Châtiment pourrait manquer.
+  await spells.follow(conn, spellFollow, { champion: mineId, list: own, now: spells.mine(session), ready: (st.step === 'locked' && (!!st.role || !mode.roles)) || !!st.bench, auto: spellAuto });
+  if (spellFollow.status !== was && spellFollow.status !== 'idle') log(`Sorts : ${spellFollow.status}${spellFollow.error ? ` (${spellFollow.error})` : ''}`);
+  const top = own?.find((x) => x.ids.join('-') === spellFollow.choice); const list = top ? [top, ...own.filter((x) => x !== top)] : set.spells;
+  return { ...set, spells: list, spellImport: { auto: spellAuto, active: spellAuto || spellFollow.force, status: spellFollow.status, error: spellFollow.error } };
+}
 async function importRunes(set, st, mineId) {
   const own = set?.own ? set.pages : null; const was = runeFollow.status;
   await runePage.follow(conn, runeFollow, { champion: mineId, pages: own, ready: st.step === 'locked' || !!st.bench, auto: runeAuto });
@@ -226,7 +240,8 @@ async function runesFor(champion, st, opponentId) {
     allies: (st.allies || []).map((e) => data.byId.get(e.championId)).filter(Boolean), mine: c, perks: await loadPerks(), stats: mode.lane ? world : null,
   });
   const known = (l) => (l || []).filter((x) => data.byId.has(x.championId)).length;
-  return pages.length ? { allies: known(st.allies), enemies: known(st.enemies), champion: { name: c.name, icon: c.icon }, own: champion === (st.me.championId || st.me.intent), pages } : null;
+  return pages.length ? { allies: known(st.allies), enemies: known(st.enemies), champion: { name: c.name, icon: c.icon }, own: champion === (st.me.championId || st.me.intent), pages,
+    spells: spells.choose({ role: st.role, riot: pages[0].spellIds, world: mode.lane && st.role ? world?.spells(champion, st.role) : null }), skills: skills().peek(champion, st.role, mode.map) } : null;
 }
 /** Partie accélérée : pas de sélection, les champions se choisissent dans le salon. Runes et plan de lane pour chacun. */
 let lobbyAt = 0; let lobbyKey = '';
@@ -239,6 +254,7 @@ async function updateLobby() {
   mode = m; const out = [];
   for (const x of l) {
     const c = data.byId.get(x.championId); const role = NORMS[String(x.positionPreference || '').toUpperCase()] ? x.positionPreference.toUpperCase() : null; if (!c) continue;
+    await Promise.race([skills().get(c.id, role, mode.map), sleep(3000)]); // ici la page n'est calculée qu'une fois
     const runeSet = await runesFor(c.id, { role, enemies: [], me: { championId: c.id } }, null); const lane = role && lanePlan({ mine: c, role, foe: null, ref: missions.paceRef(sorted('SWIFT'), role) });
     out.push({ name: c.name, icon: c.icon, role, runes: runeSet, lane: lane && { ...lane, style: '', champion: c.name } });
   }
@@ -264,7 +280,7 @@ async function updateSelect() {
   if (st.step !== 'locked' && r.picks.length) suggested = { at: Date.now(), ids: r.picks.map((x) => x.id) };
   const slim = (x) => { const c = data.byId.get(x.championId); return { name: c?.name || null, icon: c?.icon || null, role: x.role, intent: !!x.intent }; };
   const mineId = st.me.championId || st.me.intent;
-  const runeSet = await importRunes(await runesFor(mineId || r.picks[0]?.id, st, r.opponent?.id), st, mineId);
+  const runeSet = await importSpells(await importRunes(await runesFor(mineId || r.picks[0]?.id, st, r.opponent?.id), st, mineId), st, mineId, s);
   const who = (x) => ({ champ: data.byId.get(x.championId), role: x.role });
   // Places 0 à 4 : côté bleu, 5 à 9 : côté rouge.
   const way = !mode.clear || st.role !== 'JUNGLE' ? null : clear.plan({ mine: data.byId.get(mineId || r.picks[0]?.id), side: s.localPlayerCellId >= 5 ? 'red' : 'blue', allies: st.allies.map(who), enemies: st.enemies.map(who) });
@@ -306,7 +322,8 @@ function bandContext(rec) {
     const mean = (k) => (mine.length ? mine.reduce((a, g) => a + (g.m[k] || 0), 0) / mine.length : null);
     bandCtx = { key, stats: review.stats(mine), mode: md, gankLanes: p?.ganks ? Object.fromEntries(p.ganks.lanes.map((l) => [l.lane, l.rate - p.ganks.avg])) : null, champs: data.champs, items: items.on(md.map, md.items), games: all, goal: md.rank && now?.role === role ? now : null, trends: p?.trends.items || [], role, avg: { csMin: mine.length >= 4 ? mean('csMin') : md.lane ? NORMS[role]?.csMin ?? null : null, deaths: mean('deaths'), kp: mean('kp') } };
   }
-  return { ...bandCtx, level: fadeLevel(state.me?.rank?.tier) };
+  const mine = data.champs.find((c) => c.name === rec?.board?.me);
+  return { ...bandCtx, level: fadeLevel(state.me?.rank?.tier), skills: mine ? skills().peek(mine.id, bandCtx.role, md.map) : null };
 }
 function bandState() {
   const preview = Date.now() < previewUntil;
@@ -415,7 +432,7 @@ async function tick() {
   state.phase = phase;
   if (before !== phase) log(`Phase : ${phase}`);
   if (phase === 'ChampSelect') {
-    if (before !== 'ChampSelect') { roleOverride = null; runeFollow = runePage.start(); pickable = { at: 0, ids: null }; setMode(await lcu.get(conn, '/lol-gameflow/v1/session').catch(() => null)); }
+    if (before !== 'ChampSelect') { roleOverride = null; runeFollow = runePage.start(); spellFollow = spells.start(); pickable = { at: 0, ids: null }; setMode(await lcu.get(conn, '/lol-gameflow/v1/session').catch(() => null)); }
     await updateSelect();
   } else state.select = null;
   const playing = ['InProgress', 'Reconnect', 'GameStart'].includes(phase);
@@ -554,10 +571,18 @@ function handle(req, res) {
   }
   if (url.pathname === '/api/runes' && req.method === 'POST') {
     const q = url.searchParams;
-    if (q.has('auto')) { runeAuto = q.get('auto') === '1'; fs.writeFileSync(RUNE_FILE, JSON.stringify({ auto: runeAuto })); if (!runeAuto) runeFollow.force = false; }
+    if (q.has('auto')) { runeAuto = q.get('auto') === '1'; saveImports(); if (!runeAuto) runeFollow.force = false; }
     // Clic explicite : on écrit tout de suite, même si la page avait été retouchée.
     if (q.has('page')) runeFollow.choice = q.get('page');
     if (q.get('auto') === '1' || q.has('page')) Object.assign(runeFollow, { force: true, last: null, wish: null, status: 'idle', error: null });
+    return json({ ok: true });
+  }
+  if (url.pathname === '/api/spells' && req.method === 'POST') {
+    const q = url.searchParams; const on = q.get('auto') === '1';
+    if (q.has('auto')) { spellAuto = on; saveImports(); if (!on) spellFollow.force = false; }
+    // Clic explicite : on écrit tout de suite, même si les sorts avaient été changés.
+    if (q.has('pick')) spellFollow.choice = q.get('pick');
+    if (on || q.has('pick')) Object.assign(spellFollow, { force: q.has('pick') || spellFollow.force, last: null, status: 'idle', error: null });
     return json({ ok: true });
   }
   // La clé arrive dans le corps, jamais dans l'adresse, et n'est jamais renvoyée.
