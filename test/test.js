@@ -185,11 +185,30 @@ test('phrase clé : une priorité claire, stable, sans contradiction', () => {
   const phrase = require('../lib/phrase'); const P = (name, pos, k = 0, d = 0, dead = false) => ({ name, pos, k, d, a: 0, dead });
   const mk = (t, o = {}) => { const c = { ...bandCtx({ t, level: 6, gold: 300, hp: 1, ...o.now }), role: o.role || 'JUNGLE', champs: data.champs, items, games: [], level: o.level }; c.rec.board = { t, hist: [], me: 'Sejuani', role: o.role || 'JUNGLE', myKills: 1, mates: [P('Garen', 'TOP'), P('Ahri', 'MIDDLE'), P('Jinx', 'BOTTOM', o.adc || 0), P('Leona', 'UTILITY')], foes: [P('Malphite', 'TOP'), P('Zed', 'MIDDLE', o.zed || 0), P('Ashe', 'BOTTOM', 0, o.ashe || 0, o.down), P('Lux', 'UTILITY'), P('Vi', 'JUNGLE', 0, 0, o.down)] }; return c; };
   const text = (c) => band.cells(c)[0].groups[0].cells.find((x) => x.t).t;
-  assert.equal(text(mk(400, { ashe: 3 })), 'Gank bot, tue Ashe'); assert.equal(text(mk(400)), 'Farme tes camps'); assert.equal(text(mk(400, { now: { gold: 1500 } })), 'Rentre acheter');
-  assert.equal(text(mk(1200, { down: true })), 'Prends une tourelle'); assert.equal(text(mk(400, { role: 'TOP' })), 'Farme ta lane'); assert.equal(text(mk(400, { role: 'UTILITY' })), 'Protège Jinx');
-  const late = mk(1200, { ashe: 4 }); assert.equal(text(late), 'En combat, tue Ashe'); late.rec.now.t = 1203; late.rec.now.gold = 1500; assert.equal(text(late), 'En combat, tue Ashe'); late.rec.now.t = 1210; assert.equal(text(late), 'Rentre acheter'); assert.equal(late.rec.keys.length, 2);
-  // Jamais « tue X » et « évite X » en même temps ; rien d'offensif quand les aides sont retirées par le rang.
-  const z = mk(1200, { zed: 9 }); assert.doesNotMatch(text(z), /Zed/); assert.doesNotMatch(text(mk(400, { ashe: 3, level: 1 })), /Gank/); assert.equal(phrase.prey({ foes: [] }, data.champs), null);
+  assert.equal(text(mk(400, { ashe: 3 })), 'Bot en avance face à Ashe'); assert.equal(text(mk(400)), 'Camps, vision ou gank'); assert.match(text(mk(400, { now: { gold: 1500 } })), /^1\s500 or à dépenser$/);
+  assert.equal(text(mk(1200, { down: true })), 'Plus nombreux : tourelle ou objectif'); assert.equal(text(mk(400, { role: 'TOP' })), 'Vague, échange ou vision'); assert.equal(text(mk(400, { role: 'UTILITY' })), 'Avec Jinx : échange ou vision');
+  const late = mk(1200, { ashe: 4 }); assert.equal(text(late), 'Ashe : fragile, gros dégâts'); late.rec.now.t = 1203; late.rec.now.gold = 1500; assert.equal(text(late), 'Ashe : fragile, gros dégâts'); late.rec.now.t = 1210; assert.match(text(late), /or à dépenser$/); assert.equal(late.rec.keys.length, 2);
+  // Jamais X signalé comme fragile et comme dangereux en même temps ; rien d'offensif quand les aides sont retirées par le rang.
+  const z = mk(1200, { zed: 9 }); assert.doesNotMatch(text(z), /Zed/); assert.doesNotMatch(text(mk(400, { ashe: 3, level: 1 })), /en avance/); assert.equal(phrase.prey({ foes: [] }, data.champs), null);
+});
+
+// Riot refuse les applications qui dictent les décisions : la phrase donne un fait ou plusieurs choix, jamais un ordre.
+test('phrase clé : aucun ordre, dans toutes les situations', () => {
+  const phrase = require('../lib/phrase'); const { MODES } = require('../lib/modes'); const { fadeOff } = require('../public/fade'); const seen = new Map();
+  const ORDER = /(^|[,:]\s)(ganke?|tue|prends|évite|reste|reviens|rentre|farme|va|vas|joue|protège|finis|avance pas|n’avance|recule|attaque|achète|pose|aide|suis|rejoins|cherche)(?=[\s,.]|$)/i;
+  const M = { name: 'Jax', pos: 'TOP', k: 5, d: 1, a: 2 }; const F = { name: 'Zed', pos: 'MIDDLE', k: 6, d: 0, a: 1 }; const A = { name: 'Ashe', pos: 'BOTTOM', k: 1, d: 4, a: 0 };
+  const helps = [undefined, { who: [M] }, { who: [M], stay: true }, { text: 'x' }]; const threats = [[undefined, undefined], [{ who: [F] }, undefined], [{ who: [F] }, { many: true }], [{ who: [F] }, { many: false }]]; const nows = [undefined, { edge: 2 }, { edge: -2 }];
+  const cases = [{ gold: 200, foes: [] }, { rich: true, gold: 1500 }, { way: {} }, { gank: { lane: 'bot', target: A } }, { advice: { s: ['bolt', 'Ultime prêt'] } }, {}];
+  for (const mode of Object.values(MODES)) for (const role of ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY', '']) for (const t of [100, 400, 1200]) for (const dead of [false, true]) for (const level of [0, 1, 2, 3]) {
+    const off = fadeOff(level);
+    for (const help of helps) for (const [avoid, danger] of threats) for (const now of nows) for (const { gold = 400, foes = [A], rich = false, way = null, gank = null, advice = null } of cases) {
+      const rec = { now: { t, dead, gold }, board: { role, myKills: 0, mates: [M], foes, died: [{ t, by: ['Zed'] }, { t, by: ['Zed'] }] } };
+      const x = phrase.choose({ rec, champs: data.champs, role, mode }, { b: { now, help, avoid, danger }, off, way, gank, advice, rich });
+      if (seen.has(x.text)) continue; seen.set(x.text, x.key); assert.doesNotMatch(x.text, ORDER); assert.doesNotMatch(x.text, /undefined|NaN|null/); assert.ok(x.text.length <= 42, x.text);
+    }
+  }
+  const keys = new Set([...seen.values()].map((k) => k.split(':')[0])); assert.ok(keys.size >= 16, [...keys].join(' '));
+  for (const old of ['Gank bot, tue Ashe', 'Évite Zed', 'Reste avec Jax', 'N’avance pas seul', 'Va aider bot']) assert.match(old, ORDER);
 });
 
 test('sélection réelle : support joué bot, champion hors suggestions et runes', () => {

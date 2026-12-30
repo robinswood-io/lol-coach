@@ -12,9 +12,9 @@
 - Propose un premier clear en jungle, ou un plan de lane aux autres rôles.
 
 **Pendant la partie**, dans un bandeau de deux lignes au-dessus du jeu
-- Une phrase clé et une mission courte avec son minuteur.
+- Une phrase clé qui signale ce qui compte, sans donner d'ordre, et une mission courte avec son minuteur.
 - L'achat conseillé selon ton or, tes objets et les adversaires.
-- L'allié à aider, l'adversaire à éviter et, en jungle, la lane à ganker.
+- L'allié en avance, l'adversaire dangereux et, en jungle, la lane qui se prête à un gank.
 - Le bandeau s'allège à partir de Platine, et peut être coupé.
 
 **Après la partie**

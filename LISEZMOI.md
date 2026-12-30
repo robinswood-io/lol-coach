@@ -16,7 +16,7 @@ Les analyses sont gardées dans `data/`, sans nom de joueur. Seules les données
 `superviseur.js` relance l'application après un arrêt inattendu et écrit `data/journal.log`.
 Un objectif à la fois est suivi (`lib/goals.js`) : il est validé après 3 réussites de suite, puis remplacé.
 
-Bandeau en jeu (`lib/band.js` pour l'affichage en icônes, `public/glyphs.js` pour les icônes, `lib/overlay.js`, `bandeau.ps1`) : fenêtre transparente au-dessus du jeu, à utiliser en mode « Sans bordure ». Tes données et le tableau des scores visible avec Tab (`lib/board.js`), sans temps de réapparition ni position adverse. Les missions courtes et leurs délais se règlent dans `lib/missions.js`.
+Bandeau en jeu (`lib/band.js` pour l'affichage en icônes, `public/glyphs.js` pour les icônes, `lib/overlay.js`, `bandeau.ps1`) : fenêtre transparente au-dessus du jeu, à utiliser en mode « Sans bordure ». Tes données et le tableau des scores visible avec Tab (`lib/board.js`), sans temps de réapparition ni position adverse. La phrase clé (`lib/phrase.js`) donne un fait ou plusieurs choix, jamais un ordre : Riot refuse les applications qui dictent les décisions. Les missions courtes et leurs délais se règlent dans `lib/missions.js`.
 Bilan du pick (`lib/pick.js`) : après chaque partie, compare ton champion aux autres que tu sais jouer, d'après le déroulé. Les critères de sélection sont revérifiés sur les 10 joueurs de chaque partie (champions et chiffres, jamais de noms) ; un poids ne change qu'à partir de 40 cas et d'un effet net (`LEARN`).
 
 Runes (`lib/runes.js`) : pages recommandées par Riot, classées selon les deux équipes et tes résultats. Jusqu'à 3 runes par page sont remplacées par une autre du même emplacement quand la partie s'y prête (`value`, `MARGIN`).

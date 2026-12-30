@@ -69,7 +69,7 @@ function runesHtml(r) {
 /** Ordre du premier clear, en jungle. */
 function clearHtml(c) {
   if (!c) return '';
-  return `<section class="runes"><h2>Premier clear avec ${esc(c.champion)}</h2><ol class="way">${c.camps.map((x) => `<li class="k-${x.id}">${x.name}</li>`).join('')}<li class="k-end">Gank ${c.lane}</li></ol>
+  return `<section class="runes"><h2>Premier clear possible avec ${esc(c.champion)}</h2><ol class="way">${c.camps.map((x) => `<li class="k-${x.id}">${x.name}</li>`).join('')}<li class="k-end">Vers le ${c.lane}</li></ol>
   <ul class="rw">${c.why.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="mute sm">Trajet établi par des règles de LoL Coach, pas par des statistiques. Il peut changer quand les équipes se dévoilent.</p></section>`;
 }
 
@@ -160,7 +160,7 @@ const goalResult = (r) => `<section class="gr ${r.ok ? 'ok' : 'ko'}">${ico(r.id)
 const wl = (games) => `<div class="wl" role="group" aria-label="Résultats, du plus ancien au plus récent">${games.slice().reverse().map((g) => `<button class="${g.win ? 'w' : 'l'}" data-g="${g.gameId}" aria-label="${g.win ? 'Victoire' : 'Défaite'} avec ${esc(g.champion?.name)}" title="${g.win ? 'Victoire' : 'Défaite'} avec ${esc(g.champion?.name)}, ${g.k}/${g.d}/${g.a}"></button>`).join('')}</div>`;
 const trendFact = (x, t) => `Dans ${x.n} de tes ${t.total} dernières parties, dont ${plural(x.losses, 'défaite')}`;
 
-const LEGEND = [['crowd', 'up', 'La phrase en haut à gauche résume ta priorité, par exemple « Gank bot, tue Jinx » ou « Reste avec Jax »'], ['purse', 'c-eco', 'Rentre dépenser ton or'], ['coin', 'c-eco', 'Total de sbires à atteindre, ou prix d’un achat'], ['ward', 'c-vision', 'Achète une balise de contrôle'], ['skull', 'c-survie', 'Reste en vie'], ['target', 'c-combat', 'Participe à une élimination'], ['eye', 'c-vision', 'Support : fais monter ton score de vision'], ['next', 'mute', 'Ce qui vient ensuite'], ['gank', 'c-combat', 'Gank envisageable : lane nettement en avance et cible peu mobile, déjà morte au moins une fois. Vérifie la mini-carte avant d’y aller'], ['help', 'up', 'Allié à aider'], ['next', 'mute', 'Avant 3:30 en jungle : ordre des camps, puis la lane à viser'], ['alert', 'down', 'Adversaire à éviter seul. Avant 14 min : le jungler adverse si tu joues jungle, sinon ton adversaire de lane s’il a pris l’avantage'], ['tower', 'up', 'Plus nombreux : moment favorable pour une tourelle ou un objectif'], ['shield', 'down', 'Danger, ou joueur dont cet achat te protège'], ['cut', 'down', 'Achat qui réduit les soins de ce joueur'], ['flag', 'mute', 'Ton objectif suivi']];
+const LEGEND = [['crowd', 'up', 'La phrase en haut à gauche signale ce qui compte maintenant, par exemple « Bot en avance face à Jinx » ou « Jax est en forme ». La décision reste la tienne'], ['purse', 'c-eco', 'Or à dépenser'], ['coin', 'c-eco', 'Total de sbires à atteindre, ou prix d’un achat'], ['ward', 'c-vision', 'Balise de contrôle à acheter'], ['skull', 'c-survie', 'Survie : ne pas mourir pendant le délai'], ['target', 'c-combat', 'Participation à une élimination'], ['eye', 'c-vision', 'Support : score de vision à faire monter'], ['next', 'mute', 'Ce qui vient ensuite'], ['gank', 'c-combat', 'Gank envisageable : lane nettement en avance et cible peu mobile, déjà morte au moins une fois. Vérifie la mini-carte avant d’y aller'], ['help', 'up', 'Allié en avance'], ['next', 'mute', 'Avant 3:30 en jungle : un ordre de camps possible, puis la lane la plus proche'], ['alert', 'down', 'Adversaire dangereux. Avant 14 min : le jungler adverse si tu joues jungle, sinon ton adversaire de lane s’il a pris l’avantage'], ['tower', 'up', 'Plus nombreux : moment favorable pour une tourelle ou un objectif'], ['shield', 'down', 'Danger, ou joueur dont cet achat te protège'], ['cut', 'down', 'Achat qui réduit les soins de ce joueur'], ['flag', 'mute', 'Ton objectif suivi']];
 /** Paliers d'allègement du bandeau, celui du rang actuel mis en avant. */
 function fadeHtml() {
   const now = fadeLevel(S.me?.rank?.tier);
@@ -169,7 +169,7 @@ function fadeHtml() {
 /** Réglages du bandeau affiché par-dessus le jeu. */
 function bandHtml() {
   if (!S.band) return '';
-  return `<section><h2>Bandeau en jeu</h2><p class="mute sm">Il enchaîne des missions courtes et lit le tableau des scores pour te dire quoi acheter, quel allié aider et quel adversaire éviter, sans bloquer tes clics.</p>
+  return `<section><h2>Bandeau en jeu</h2><p class="mute sm">Il enchaîne des missions courtes et lit le tableau des scores pour signaler ce qui compte : un achat possible, un allié en avance, un adversaire dangereux. Il informe, tu décides, et il ne bloque pas tes clics.</p>
   <details class="leg"><summary>Que veulent dire les icônes ?</summary><ul>${LEGEND.map(([g, c, x]) => `<li><span class="${c}"><svg viewBox="0 0 24 24" aria-hidden="true">${GLYPH[g]}</svg></span>${x}</li>`).join('')}</ul></details>
   ${fadeHtml()}
   ${S.windowed === false ? '<p class="warn">League est en plein écran : le bandeau risque de rester caché. Dans les options vidéo du jeu, choisis « Sans bordure ».</p>' : ''}
