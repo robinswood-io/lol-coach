@@ -15,6 +15,7 @@ const runes = require('./lib/runes');
 const runePage = require('./lib/runepage');
 const spells = require('./lib/spells');
 const skillData = require('./lib/skills');
+const lp = require('./lib/lp');
 const clear = require('./lib/clear');
 const missions = require('./lib/missions');
 const bandView = require('./lib/band');
@@ -38,6 +39,7 @@ const DATA = path.join(__dirname, DEMO ? 'data-demo' : 'data');
 const ANALYSIS_VERSION = 6;
 const SELECT_MS = 700;
 const IDLE_MS = DEMO ? 250 : 2500; // la partie de démo ne dure que 8 secondes
+const RANK_MS = 20000; // relevé du rang, hors partie
 const LIVE_MS = DEMO ? 250 : 2000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -99,6 +101,22 @@ function saveGames() {
 const goalFile = () => gamesFile().replace('parties-', 'objectif-');
 function loadGoal() { try { goal = { ...goals.empty(), ...JSON.parse(fs.readFileSync(goalFile(), 'utf8')) }; } catch { goal = goals.empty(); } }
 function saveGoal() { fs.writeFileSync(`${goalFile()}.tmp`, JSON.stringify(goal)); fs.renameSync(`${goalFile()}.tmp`, goalFile()); }
+const lpFile = () => gamesFile().replace('parties-', 'lp-');
+let lpLog = []; // rang après chaque changement
+function loadLp() {
+  lpLog = []; if (!fs.existsSync(lpFile())) return;
+  try { lpLog = JSON.parse(fs.readFileSync(lpFile(), 'utf8')).points.filter((p) => lp.height(p) != null); } catch (e) {
+    log(`Historique des LP illisible, mis de côté : ${e.message}`);
+    try { fs.renameSync(lpFile(), `${lpFile()}.abime-${Date.now()}`); } catch { /* fichier verrouillé */ }
+  }
+}
+function noteLp() {
+  try {
+    if (!lp.note(lpLog, state.me?.rank, Date.now())) return;
+    fs.writeFileSync(`${lpFile()}.tmp`, JSON.stringify({ version: 1, points: lpLog })); fs.renameSync(`${lpFile()}.tmp`, lpFile()); state.lpAt = Date.now();
+  } catch (e) { log(`Historique des LP : ${e.message}`); }
+}
+const lpView = () => { const v = lp.view(lpLog, everything()); return v && { ...v, points: v.points.map((p) => ({ ...p, champion: p.championId ? pick(p.championId) : null })) }; };
 /** Une erreur ici ne doit jamais empêcher l'analyse d'une partie. */
 function updateGoal() {
   try {
@@ -374,7 +392,7 @@ async function connect() {
   conn = c; me = who;
   mastery = await lcu.get(c, '/lol-champion-mastery/v1/local-player/champion-mastery').catch(() => null) || [];
   state.me = { name: who.gameName || who.displayName, level: who.summonerLevel, rank: null };
-  await refreshRank().catch(() => {});
+  loadLp(); await refreshRank().catch(() => {});
   region = (await lcu.get(c, '/riotclient/region-locale').catch(() => null))?.region || region;
   state.connected = true; state.error = null; retries = 0;
   log('Connecté au client League.');
@@ -398,10 +416,13 @@ function addReviews() {
   for (const [id, g] of games) if (g?.live && g.live.review === undefined) { const s = live.summarize(live.read(DATA, id), items); g.live.review = s?.review || null; n++; }
   if (n) saveGames();
 }
+let rankAt = 0;
 async function refreshRank() {
+  rankAt = Date.now();
   const ranked = await lcu.get(conn, '/lol-ranked/v1/current-ranked-stats');
   const q = ranked?.queueMap?.RANKED_SOLO_5x5;
   if (state.me && q) state.me.rank = q.tier && q.tier !== 'NONE' ? { tier: q.tier, division: q.division, lp: q.leaguePoints, wins: q.wins, losses: q.losses } : null;
+  noteLp();
 }
 async function loadData() {
   const c = await champions.load(DATA);
@@ -437,6 +458,8 @@ async function tick() {
   } else state.select = null;
   const playing = ['InProgress', 'Reconnect', 'GameStart'].includes(phase);
   if (!playing) state.playing = null;
+  // Les LP arrivent parfois après l'analyse de la partie, et une esquive en retire sans partie.
+  if (!playing && Date.now() - rankAt > RANK_MS) await refreshRank().catch(() => {});
   if (!playing && phase !== 'ChampSelect') { mode = modes.MODES.SR; state.mode = null; }
   if (['Lobby', 'Matchmaking', 'ReadyCheck'].includes(phase)) await updateLobby().catch(() => { state.slots = null; }); else if (phase !== 'ChampSelect' && !playing) state.slots = null;
   if (playing && (!state.playing || (phase === 'InProgress' && !currentGameId))) {
@@ -498,7 +521,7 @@ function gameList() {
   }
   return {
     games: everything().slice(0, 40).map((g) => withInfo({ mode: label(g), gameId: g.gameId, date: g.date, win: g.win, k: g.k, d: g.d, a: g.a, role: g.role, mapId: g.mapId, championId: g.championId, m: g.m })),
-    profile: p, picks: p ? pickCtx('SR').summary : null, map: items.map, goal: goals.view(goal, all),
+    profile: p, picks: p ? pickCtx('SR').summary : null, map: items.map, goal: goals.view(goal, all), lp: lpView(),
   };
 }
 const aimed = (x) => ({ ...x, target: pick(x.target) });
@@ -514,7 +537,7 @@ function gameDetail(id) {
     }
   }
   return {
-    ...withInfo(g), mode: md.name || null, short: md.short, advice: md.lane && g.role ? advise(g, same.slice(0, 20), data.byId.get(g.championId)) : adviseField(g, data.byId.get(g.championId), md), oppAvg, goal: goals.resultOf(goal, id),
+    ...withInfo(g), lp: lpView()?.points.find((p) => p.gameId === id)?.d ?? null, mode: md.name || null, short: md.short, advice: md.lane && g.role ? advise(g, same.slice(0, 20), data.byId.get(g.championId)) : adviseField(g, data.byId.get(g.championId), md), oppAvg, goal: goals.resultOf(goal, id),
     ganks: g.ganks ? { me: g.ganks.me.map(aimed), opp: g.ganks.opp.map(aimed), missed: g.ganks.missed } : null, toll: perspective(g.toll, g.role), items: (g.build?.items || []).map(item).filter(Boolean), draft: undefined, pick: md.lane && g.draft ? pickReview.reviewPick(g, pickCtx(md.key)) : null,
     review: g.live?.review ? {
       missions: g.live.review.missions, stats: review.stats(sorted(md.key).filter((x) => x.role === g.role)),

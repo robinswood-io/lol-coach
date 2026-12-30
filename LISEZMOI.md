@@ -19,6 +19,8 @@ Un objectif à la fois est suivi (`lib/goals.js`) : il est validé après 3 réu
 Bandeau en jeu (`lib/band.js` pour l'affichage en icônes, `public/glyphs.js` pour les icônes, `lib/overlay.js`, `bandeau.ps1`) : fenêtre transparente au-dessus du jeu, à utiliser en mode « Sans bordure ». Tes données et le tableau des scores visible avec Tab (`lib/board.js`), sans temps de réapparition ni position adverse. La phrase clé (`lib/phrase.js`) donne un fait ou plusieurs choix, jamais un ordre : Riot refuse les applications qui dictent les décisions. Les missions courtes et leurs délais se règlent dans `lib/missions.js`.
 Bilan du pick (`lib/pick.js`) : après chaque partie, compare ton champion aux autres que tu sais jouer, d'après le déroulé. Les critères de sélection sont revérifiés sur les 10 joueurs de chaque partie (champions et chiffres, jamais de noms) ; un poids ne change qu'à partir de 40 cas et d'un effet net (`LEARN`).
 
+LP (`lib/lp.js`) : le rang en classée solo/duo est relu toutes les 20 secondes hors partie, et chaque changement est gardé dans `data/lp-….json`. League ne donne pas les LP passés : la courbe commence au premier relevé. Un changement n'est rattaché à une partie que si une seule a été jouée depuis le précédent.
+
 Runes (`lib/runes.js`) : pages recommandées par Riot, classées selon les deux équipes et tes résultats. Jusqu'à 3 runes par page sont remplacées par une autre du même emplacement quand la partie s'y prête (`value`, `MARGIN`).
 
 Sorts (`lib/spells.js`) : la paire la plus jouée à ton rang pour ce champion et ce rôle, une seconde si elle est courante (15 % des parties), sinon le choix de Riot. L'import garde chaque sort à sa touche et s'arrête si tu changes tes sorts toi-même.

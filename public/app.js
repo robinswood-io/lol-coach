@@ -18,7 +18,7 @@ const art = (c) => { const id = c?.icon?.match(/(\d+)\.png/)?.[1]; return id ? `
 const seg = (name, opts, val, label) => `<div class="seg" role="group" aria-label="${label}">${Object.entries(opts).map(([k, v]) => `<button data-seg="${name}" data-val="${k}" aria-pressed="${k === val}">${v}</button>`).join('')}</div>`;
 
 let S = {}, view = 'live', list = null, sel = null, detail = null, deadline = null, lastLatest, lastPhase, drawn = '';
-const ui = { prof: 'sum', game: 'sum', when: 'all', key: false };
+const ui = { prof: 'sum', game: 'sum', lp: 'last', when: 'all', key: false };
 
 /** Redessine sans perdre la position de la liste ni l'élément actif au clavier. */
 function set(html) {
@@ -248,6 +248,7 @@ function peersHtml(r, who) {
     <div class="scroll"><table><thead><tr><th></th><th>Toi</th><th>Eux</th><th>Écart</th></tr></thead><tbody>${r.rows.map((x) => `<tr><td>${esc(x.label)}</td><td class="v ${x.clear ? cls(x.score) : ''}">${num(x.me, x.d)}</td><td>${num(x.ref, x.d)}</td><td>${dv(x.me, x.ref, x.better)}</td></tr>`).join('')}</tbody></table></div></section>` : '';
 }
 const PROF = {
+  lp: () => lpHtml(list.lp),
   gank: (p) => gankProfile(p.ganks),
   goal: (p) => goalPage(p),
   sum: (p, who) => `<div class="cols"><section><h2>À travailler en priorité</h2>${byCat(p.trends.items, (x) => note(x, trendFact(x, p.trends), true)) || `<p class="mute">Aucun défaut récurrent sur ${p.trends.total} parties.</p>`}</section>
@@ -277,7 +278,7 @@ function prof() {
   if (!S.connected || !p) return S.connected && !S.sync ? '<div class="empty"><h1>Profil indisponible</h1><p class="mute">Joue une partie sur la Faille de l’invocateur pour créer ton profil.</p></div>' : home();
   const who = OPPS[p.role];
   return `<div class="head"><div><h1>${ROLE[p.role]}, ${plural(p.n, 'partie')}</h1><p class="mute">${plural(p.w, 'victoire')}, ${plural(p.n - p.w, 'défaite')}. Comparé aux ${who} que tu as affrontés.</p></div>${wl(list.games.filter((g) => g.role === p.role && !g.mode).slice(0, p.n))}
-  ${seg('prof', { sum: 'Résumé', goal: 'Objectif', deaths: 'Morts', ...(p.ganks ? { gank: 'Ganks' } : {}), champs: 'Champions', all: 'Statistiques' }, ui.prof === 'gank' && !p.ganks ? (ui.prof = 'sum') : ui.prof, 'Partie du profil')}</div>${PROF[ui.prof](p, who)}`;
+  ${seg('prof', { sum: 'Résumé', lp: 'LP', goal: 'Objectif', deaths: 'Morts', ...(p.ganks ? { gank: 'Ganks' } : {}), champs: 'Champions', all: 'Statistiques' }, ui.prof === 'gank' && !p.ganks ? (ui.prof = 'sum') : ui.prof, 'Partie du profil')}</div>${PROF[ui.prof](p, who)}`;
 }
 
 /** Sans statistiques, dit comment obtenir la comparaison, ou qu'elle arrive. */
@@ -433,7 +434,7 @@ const GAME = {
 function game(g) {
   const fig = (v, l) => `<div class="fig"><span class="num">${v}</span>${l}</div>`;
   return `<section class="splash hero">${art(g.champion)}<div><h1><span class="${g.win ? 'up' : 'down'}">${g.win ? 'Victoire' : 'Défaite'}</span> avec ${esc(g.champion?.name)}</h1><p>${g.opponent ? `Face à ${esc(g.opponent.name)}, ` : ''}${Math.round(g.duration / 60)} min${g.role ? ', ' + ROLE[g.role] : ''}${g.mode ? ', ' + esc(g.mode) : ''}${g.place ? `, ${g.place}${g.place === 1 ? 're' : 'e'} place` : ''}, ${new Date(g.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</p></div>
-  <div class="kda">${fig(`${g.k} / ${g.d} / ${g.a}`, 'Éliminations, morts, assistances')}${fig(num(g.m.csMin), 'Sbires/min')}${fig(`${g.m.kp} %`, 'Participation')}${g.items.length ? `<div class="items">${g.items.map((i) => `<img src="${esc(i.icon)}" alt="${esc(i.name)}" title="${esc(i.name)}">`).join('')}</div>` : ''}</div></section>
+  <div class="kda">${fig(`${g.k} / ${g.d} / ${g.a}`, 'Éliminations, morts, assistances')}${fig(num(g.m.csMin), 'Sbires/min')}${fig(`${g.m.kp} %`, 'Participation')}${g.lp == null ? '' : fig(sign(g.lp), 'LP')}${g.items.length ? `<div class="items">${g.items.map((i) => `<img src="${esc(i.icon)}" alt="${esc(i.name)}" title="${esc(i.name)}">`).join('')}</div>` : ''}</div></section>
   <div style="margin-bottom:24px">${seg('game', { sum: 'Bilan', ...(g.ganks ? { gank: 'Ganks' } : {}), flow: 'Déroulé', stats: 'Statistiques' }, ui.game === 'gank' && !g.ganks ? (ui.game = 'sum') : ui.game, 'Partie de l’analyse')}</div>${GAME[ui.game](g)}`;
 }
 
@@ -445,7 +446,7 @@ function chart(g) {
   const step = [500, 1000, 2000, 2500, 5000].find((s) => mx / s <= 2) || 10000, lim = Math.ceil(mx / step) * step;
   const x = (m) => L + (W - L - R) * Math.min(m, last) / last, y = (v) => T + (H - T - B) * (lim - v) / (2 * lim), z = y(0);
   const at = (m) => { const i = Math.min(c.length - 2, Math.max(0, c.findIndex((p) => p[0] > m) - 1)); const [a, b] = [c[i], c[i + 1]]; return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (m - a[0]) / (b[0] - a[0]))); };
-  plot = { c, last, x, y, ev: g.events };
+  plot = c.map((p) => ({ x: x(p[0]), y: y(p[1]), tip: () => `<b>${p[0]} min : ${sign(p[1])} or</b>${g.events.filter((k) => Math.abs(k.t / 60000 - p[0]) <= 0.5).slice(0, 5).map((k) => `<div>${mmss(k.t)} ${esc(k.x)}</div>`).join('')}` }));
   const pts = c.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ');
   let grid = ''; for (let v = -lim; v <= lim; v += step) grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="${v ? 0.7 : 1.6}"/><text x="${L - 9}" y="${y(v) + 4}" text-anchor="end">${sign(v)}</text>`;
   for (let m = 0; m <= last; m += 5) grid += `<text x="${x(m)}" y="${H - 6}" text-anchor="middle">${m} min</text>`;
@@ -461,18 +462,46 @@ function chart(g) {
   return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Écart d’or minute par minute, final ${sign(c[c.length - 1][1])}">${w}${grid}${half('cu', 0, z, 'var(--upf)')}${half('cd', z, H - z, 'var(--downf)')}<line class="ch" y1="${T}" y2="${H - B}" stroke="var(--mute)" visibility="hidden"/>${marks}<circle class="dot" r="5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2" visibility="hidden"/></svg><div class="tt"></div></div>
   <div class="key"><span><svg viewBox="0 0 14 14"><path d="M2 2L12 12M2 12L12 2" stroke="var(--downf)" stroke-width="2.6"/></svg>Ta mort</span><span>${dia('upf')}Objectif pour ton équipe</span><span>${dia('downf')}Objectif adverse</span>${w ? '<span><svg viewBox="0 0 14 14"><rect width="14" height="14" rx="3" fill="var(--downf)" opacity=".35"/></svg>Ton pire passage</span>' : ''}</div>`;
 }
+
+// ---------- LP ----------
+const APEX = 2800; // Maître, sur l'échelle de lib/lp.js
+const rankName = (p) => `${TIER[p.tier] || p.tier}${p.division ? ' ' + p.division : ''}`;
+const lpStep = (p) => { const n = p.won + p.lost; return !n ? 'Sans partie' : n > 1 ? `${n} parties : ${p.won} V, ${p.lost} D` : `${p.won ? 'Victoire' : 'Défaite'}${p.champion ? ' avec ' + p.champion.name : ''}`; };
+const day = (at, o = { day: 'numeric', month: 'short' }) => new Date(at).toLocaleDateString('fr-FR', o);
+function lpChart(l) {
+  const L2 = 96, vs = l.map((p) => p.v); let lo = Math.floor(Math.min(...vs) / 100) * 100, hi = Math.ceil(Math.max(...vs) / 100) * 100; if (hi === lo) hi += 100;
+  const step = hi - lo > 800 ? 400 : 100; const x = (i) => L2 + (W - L2 - 26) * i / (l.length - 1), y = (v) => T + (H - T - B) * (hi - v) / (hi - lo);
+  const name = (v) => (v > APEX ? `${v - APEX} LP` : v === APEX ? TIER.MASTER : `${Object.values(TIER)[Math.floor(v / 400)]} ${['IV', 'III', 'II', 'I'][(v % 400) / 100]}`);
+  let grid = ''; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) grid += `<line x1="${L2}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L2 - 10}" y="${y(v) + 4}" text-anchor="end">${name(v)}</text>`;
+  const ticks = [...new Set([0, 1, 2, 3, 4].map((k) => Math.round(k * (l.length - 1) / 4)))]; let seen = ''; for (const i of ticks) { const d = day(l[i].at); if (d !== seen) grid += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${d}</text>`; seen = d; }
+  plot = l.map((p, i) => ({ x: x(i), y: y(p.v), tip: () => `<b>${rankName(p)}, ${p.lp} LP</b><div>${p.d == null || (!i && l.length > 1) ? 'Début de la courbe' : `${esc(lpStep(p))}, ${sign(p.d)} LP`}</div><div class="mute">${day(p.at, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</div>` }));
+  const col = (p) => (p.won > p.lost ? 'upf' : p.lost > p.won ? 'downf' : 'neu'); const z = l[l.length - 1];
+  const dots = l.length > 80 ? '' : l.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4.5" fill="var(--${i ? col(p) : 'neu'})" stroke="var(--bg)" stroke-width="2"/>`).join('');
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution de tes LP, de ${rankName(l[0])} ${l[0].lp} LP à ${rankName(z)} ${z.lp} LP">${grid}<polyline points="${l.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--mute)" stroke-width="2" stroke-linejoin="round"/>${dots}<line class="ch" y1="${T}" y2="${H - B}" stroke="var(--mute)" visibility="hidden"/><circle class="dot" r="5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2" visibility="hidden"/></svg><div class="tt"></div></div>
+  <div class="key">${dots ? [['upf', 'Victoire'], ['downf', 'Défaite'], ['neu', 'Autre relevé']].map(([c, t]) => `<span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="var(--${c})"/></svg>${t}</span>`).join('') : ''}<span>Chaque ligne marque l’entrée dans une division</span></div>`;
+}
+function lpHtml(r) {
+  const again = 'League ne donne pas les LP des parties passées : la courbe se construit à partir du premier relevé.';
+  if (!r) return `<h2>Tes LP</h2><p>Aucun rang en classée solo/duo pour l’instant. Le suivi commencera dès que tu seras classé.</p>`;
+  const now = r.points[r.points.length - 1]; const since = day(r.points[0].at, { day: 'numeric', month: 'long' });
+  if (r.points.length < 2) return `<h2>${rankName(now)}, ${now.lp} LP</h2><p>Premier relevé le ${since}. La courbe commencera après ta prochaine classée solo/duo.</p><p class="mute sm" style="margin-top:8px">${again}</p>`;
+  const fig = (v, l, c = '') => `<div class="fig"><span class="num ${c}">${v}</span>${l}</div>`; const lpn = (v) => sign(Math.round(v)) + ' LP';
+  const cut = r.points.length > 31 && ui.lp === 'last'; const l = cut ? r.points.slice(-31) : r.points; const n = r.next;
+  return `<div class="head"><div><h2 style="margin:0">${rankName(now)}, ${now.lp} LP</h2>${n ? `<p class="mute">${rankName(n)} dans ${n.lp} LP${n.wins ? `, soit ${plural(n.wins, 'victoire')} d’affilée au rythme actuel` : ''}.</p>` : ''}</div>${r.points.length > 31 ? seg('lp', { last: '30 derniers', all: `Tout (${r.points.length - 1})` }, ui.lp, 'Période de la courbe') : ''}</div>
+  <div class="figs">${fig(lpn(r.total), `Depuis le ${since} (${r.won} V, ${r.lost} D)`, cls(r.total))}${r.gain == null ? '' : fig(lpn(r.gain), 'Par victoire, en moyenne')}${r.loss == null ? '' : fig(lpn(-r.loss), 'Par défaite, en moyenne')}${r.need == null ? '' : fig(`${Math.round(100 * r.need)} %`, 'De victoires à dépasser pour monter')}</div>
+  ${lpChart(l)}
+  <section style="margin-top:28px"><h2>Changement par changement</h2><div class="scroll"><table><thead><tr><th>Partie</th><th>Date</th><th>LP</th><th>Rang ensuite</th></tr></thead><tbody>${l.slice(1).reverse().map((p) => `<tr><td>${p.gameId ? `<button class="lk" data-g="${p.gameId}">${img(p.champion)}${esc(lpStep(p))}</button>` : `${esc(lpStep(p))}${p.won + p.lost ? '' : '<small class="mute"> esquive, inactivité ou correction de Riot</small>'}`}</td><td>${day(p.at)}</td><td class="v ${cls(p.d)}">${sign(p.d)}</td><td>${rankName(p)}, ${p.lp} LP</td></tr>`).join('')}</tbody></table></div><p class="mute sm" style="margin-top:10px">${again} Les parties jouées sans LoL Coach ouvert apparaissent regroupées.</p></section>`;
+}
 function hideChart() { const b = $('.chart'); if (b) { b.querySelector('.tt').style.display = 'none'; b.querySelectorAll('.ch,.dot').forEach((n) => n.setAttribute('visibility', 'hidden')); } }
 document.addEventListener('pointermove', (e) => {
   const box = e.target.closest?.('.chart');
   if (!box || !plot) return hideChart();
-  const { c, last, x, y, ev } = plot, r = box.getBoundingClientRect();
-  const m = (((e.clientX - r.left) / r.width) * W - L) / (W - L - R) * last;
-  const p = c.reduce((a, b) => (Math.abs(b[0] - m) < Math.abs(a[0] - m) ? b : a));
-  const px = x(p[0]), l = box.querySelector('.ch'), d = box.querySelector('.dot'), t = box.querySelector('.tt');
-  l.setAttribute('x1', px); l.setAttribute('x2', px); d.setAttribute('cx', px); d.setAttribute('cy', y(p[1]));
+  const r = box.getBoundingClientRect(), m = (e.clientX - r.left) / r.width * W;
+  const p = plot.reduce((a, b) => (Math.abs(b.x - m) < Math.abs(a.x - m) ? b : a));
+  const px = p.x, l = box.querySelector('.ch'), d = box.querySelector('.dot'), t = box.querySelector('.tt');
+  l.setAttribute('x1', px); l.setAttribute('x2', px); d.setAttribute('cx', px); d.setAttribute('cy', p.y);
   [l, d].forEach((n) => n.setAttribute('visibility', 'visible'));
-  const near = ev.filter((k) => Math.abs(k.t / 60000 - p[0]) <= 0.5).slice(0, 5);
-  t.innerHTML = `<b>${p[0]} min : ${sign(p[1])} or</b>${near.map((k) => `<div>${mmss(k.t)} ${esc(k.x)}</div>`).join('')}`; t.style.display = 'block';
+  t.innerHTML = p.tip(); t.style.display = 'block';
   const q = px / W * r.width; t.style.left = `${q > r.width / 2 ? q - t.offsetWidth - 12 : q + 12}px`;
 });
 document.addEventListener('pointerover', (e) => {
@@ -555,7 +584,7 @@ async function onState(e) {
     if (S.latest && (fresh || !detail)) { if (fresh && S.phase !== 'ChampSelect') { view = 'hist'; ui.game = 'sum'; } await openGame(S.latest); }
     if (!S.latest) { detail = null; sel = null; }
   }
-  const about = `${S.goalAt}|${S.stats?.matches}`; if (about !== lastGoal) { lastGoal = about; await loadList(); }
+  const about = `${S.goalAt}|${S.stats?.matches}|${S.lpAt}`; if (about !== lastGoal) { lastGoal = about; await loadList(); if (sel) await openGame(sel); }
   render();
 }
 function listen() {

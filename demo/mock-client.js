@@ -72,6 +72,12 @@ async function start(data, dir) {
   const games = new Map();
   const mk = (id, date, force) => games.set(id, makeGame(data, id, date, mine[Math.floor(r() * mine.length)], opps[Math.floor(r() * opps.length)], r, force));
   for (let i = 0; i < 45; i++) mk(1000 + i, Date.now() - (46 - i) * 9 * 3600e3);
+  let lad = 1236; let [won, lost] = [66, 61]; const DIV = ['IV', 'III', 'II', 'I']; // place dans la ligue Or, puis bilan
+  const rank = () => ({ tier: 'GOLD', division: DIV[Math.floor((lad - 1200) / 100)], leaguePoints: lad % 100, wins: won, losses: lost });
+  const move = (win) => { lad = Math.max(1200, Math.min(1599, lad + (win ? 24 : -17))); if (win) won++; else lost++; };
+  const lpPoint = (at) => { const x = rank(); return { at, tier: x.tier, division: x.division, lp: x.leaguePoints, w: won, l: lost }; };
+  const first = Math.min(...[...games.values()].map((x) => x.g.gameCreation)); const lps = [lpPoint(first - 3600e3)];
+  for (const { g } of games.values()) { move(g.participants[2].stats.win); lps.push(lpPoint(g.gameCreation + 1000 * g.gameDuration + 90e3)); }
   let nextId = 2000; const ARAM = process.env.DEMO_MODE === 'ARAM';
   if (ARAM) for (const x of [...games.values()].slice(-12)) Object.assign(x.g, { mapId: 12, queueId: 450, gameMode: 'ARAM' });
 
@@ -91,7 +97,7 @@ async function start(data, dir) {
     else if (t < T.game) { phase = 'InProgress'; playing ||= nextId++; }
     else if (t < T.end) {
       phase = t < T.game + 3 ? 'WaitingForStats' : 'EndOfGame';
-      if (t > T.game + 4 && playing && !games.has(playing)) { mk(playing, Date.now() - 1800e3, { win: false }); if (ARAM) Object.assign(games.get(playing).g, { mapId: 12, queueId: 450, gameMode: 'ARAM' }); }
+      if (t > T.game + 4 && playing && !games.has(playing)) { mk(playing, Date.now() - 1800e3, { win: false }); if (!ARAM) move(false); if (ARAM) Object.assign(games.get(playing).g, { mapId: 12, queueId: 450, gameMode: 'ARAM' }); }
     } else { t0 = Date.now(); playing = null; phase = 'ChampSelect'; }
     return t;
   }
@@ -113,7 +119,7 @@ async function start(data, dir) {
   const routes = [
     [/current-summoner$/, () => ({ puuid: 'demo-puuid', gameName: 'Invocateur Démo', summonerLevel: 214 })],
     [/champion-mastery$/, () => [['Ahri', 412000], ['Syndra', 96000], ['Orianna', 88000], ['Yasuo', 150000], ['Malzahar', 41000], ['Lux', 60000], ['Annie', 12000]].map(([n, p]) => ({ championId: by(n), championPoints: p }))],
-    [/current-ranked-stats$/, () => ({ queueMap: { RANKED_SOLO_5x5: { tier: 'GOLD', division: 'II', leaguePoints: 47, wins: 88, losses: 84 } } })],
+    [/current-ranked-stats$/, () => ({ queueMap: { RANKED_SOLO_5x5: rank() } })],
     [/region-locale$/, () => ({ region: 'EUW' })],
     [/gameflow-phase$/, () => { clockTick(); return phase; }],
     [/lol-gameflow\/v1\/session$/, () => ({ map: ARAM ? { id: 12, gameMode: 'ARAM' } : { id: 11, gameMode: 'CLASSIC' }, gameData: { gameId: playing, playerChampionSelections: [{ puuid: 'demo-puuid', championId: by('Ahri') }] } })],
@@ -148,6 +154,7 @@ async function start(data, dir) {
   // Repart d'un historique propre à chaque démo.
   for (const f of ['parties', 'objectif']) fs.rmSync(path.join(dir, `${f}-demo-puuid.json`), { force: true });
   for (const f of fs.readdirSync(dir)) if (/^direct-\d+\.json$/.test(f)) fs.rmSync(path.join(dir, f));
+  fs.writeFileSync(path.join(dir, 'lp-demo-puuid.json'), JSON.stringify({ version: 1, points: lps }));
   return file;
 }
 
