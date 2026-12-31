@@ -65,3 +65,15 @@ test('style : compte dans les suggestions de la sélection, sans jamais dominer'
   const s = style.profile(mine(20), 'JUNGLE', st); const l = run(s); assert.equal(l[0].name, 'Tranquille'); assert.match(part(l, 'Tranquille').t, /^Va bien avec ton style : gagne même/); assert.match(part(l, 'Exigeant').t, /^Va moins avec ton style : demande plus/);
   for (const x of l) assert.ok(x.parts.filter((y) => y.kind === 'style').every((y) => Math.abs(y.v) <= 3)); assert.equal(part(run(null), 'Tranquille'), undefined);
 });
+
+test('style : un champion à essayer selon le profil est proposé en sélection, à part et sans déloger les tiens', () => {
+  const more = [...champs, champ(4, 'Connu'), champ(5, 'Maîtrisé')]; const D = { champs: more, byId: new Map(more.map((c) => [c.id, c])) }; const s = style.profile(mine(20), 'JUNGLE', st); const list = style.view(s, { stats: st, data: D, games: mine(20), mastery: [] }).learn.map((x) => x.id); assert.deepEqual(list, [CALM]);
+  const own = { [PLAIN]: { n: 20, w: 10 }, [`${PLAIN}:JUNGLE`]: { n: 20, w: 10 }, [NEEDY]: { n: 3, w: 1 }, [`${NEEDY}:JUNGLE`]: { n: 3, w: 1 } }; const base = { n: 23, w: 11, champ: own, vs: {}, duo: {}, roles: {}, mastery: { 4: 6000, 5: 9000 }, gold: {}, goldAll: [], base: 0.5 };
+  const session = { step: 'pick', role: 'JUNGLE', bans: [], allies: [], enemies: [], bench: null, me: { championId: 0, intent: 0 } }; const run = (o = {}, p = {}, x = {}) => recommend({ ...session, ...o }, { profile: { ...base, ...p }, data: D, pickable: null, stats: st, style: s, ...x });
+  const r = run(); assert.equal(r.fresh.name, 'Tranquille'); assert.equal(r.fresh.parts[0].kind, 'style'); assert.equal(r.picks.length, 4); assert.ok(!r.picks.some((x) => x.id === CALM)); assert.ok(r.fresh.score >= r.picks.at(-1).score);
+  assert.deepEqual(r.picks, run({}, {}, { stats: st }).picks); assert.equal(run({ bans: [CALM] }).fresh, null); assert.equal(run({}, {}, { pickable: [NEEDY, PLAIN, 4, 5] }).fresh, null); // banni, ou pas possédé
+  assert.equal(run({}, {}, { style: null }).fresh, null); assert.equal(run({}, {}, { stats: null }).fresh, null); assert.equal(run({ role: 'TOP' }).fresh, null); // sans style ou sans statistiques à ce rôle
+  const known = run({}, { mastery: { ...base.mastery, [CALM]: 50000 } }); assert.equal(known.fresh, null); assert.ok(known.picks.some((x) => x.id === CALM)); // déjà maîtrisé : dans la liste normale
+  // Moins bon que tous les champions affichés : pas proposé.
+  const strong = Object.fromEntries([PLAIN, NEEDY, 4, 5].map((id) => [id, 900000])); const rich = run({}, { mastery: strong }); assert.ok(rich.fresh === null || rich.fresh.score >= rich.picks.at(-1).score);
+});

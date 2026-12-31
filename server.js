@@ -306,7 +306,7 @@ async function updateSelect() {
   if (!mode.roles) st.role = null;
   const mine = buildProfile(sorted(mode.key), mastery, null);
   const r = recommend(st, { profile: mine, data, pickable: pickable.ids, factors: mode.lane ? pickCtx('SR').factors : {}, stats: mode.lane ? world : null, style: mode.lane && st.role ? styleOf(st.role) : null });
-  if (st.step !== 'locked' && r.picks.length) suggested = { at: Date.now(), ids: r.picks.map((x) => x.id) };
+  if (st.step !== 'locked' && r.picks.length) suggested = { at: Date.now(), ids: [...r.picks, ...(r.fresh ? [r.fresh] : [])].map((x) => x.id) };
   const slim = (x) => { const c = data.byId.get(x.championId); return { name: c?.name || null, icon: c?.icon || null, role: x.role, intent: !!x.intent }; };
   const mineId = st.me.championId || st.me.intent;
   const runeSet = await importSpells(await importRunes(await runesFor(mineId || r.picks[0]?.id, st, r.opponent?.id), st, mineId), st, mineId, s);

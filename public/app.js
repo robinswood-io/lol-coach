@@ -116,13 +116,14 @@ function live() {
   const locked = s.step === 'locked' && s.mine; // une fois verrouillé, c'est ton champion qui compte
   const top = locked ? s.mine : s.picks[0]; const others = locked ? [] : s.picks.slice(1).filter((p) => p.id !== s.mine?.id);
   const current = !locked && s.mine && s.mine.id !== top?.id ? `<h2 class="cur">Ton choix actuel</h2>${pickRow(s.mine)}` : '';
+  const fresh = !locked && s.fresh && s.fresh.id !== s.mine?.id ? `<h2 class="cur">À essayer</h2>${pickRow(s.fresh)}<p class="mute sm">Conseillé dans ton profil, mais tu le joues peu : compte quelques parties d’adaptation avant de le prendre en classée.</p>` : '';
   const rn = runesHtml(s.runes) + clearHtml(s.clear) + laneHtml(s.lane);
   const tips = s.banTips?.length && ['planning', 'ban', 'wait'].includes(s.step) && !s.opponent
     ? `<section class="banrow"><h2>Bans conseillés</h2>${s.banTips.map((b) => `<div class="chip">${img(b)}<span>${esc(b.name)}<small>${esc(b.reason)}</small></span></div>`).join('')}</section>` : '';
   return `<div id="sel"><div class="clock"><div class="n" id="n"></div><div><h1>${title}</h1><p class="mute">${sub}</p></div>${s.aram ? '' : seg('role', ROLE, s.role, 'Ton rôle')}</div><div class="bar"><i id="b"></i></div>
   <div class="draft">${team('Ton équipe', [{ ...s.me, me: true }, ...s.allies], s, '')}
   <div class="mid">${tips}${top ? lead(top) + current + (s.runes?.own ? rn : '') + (others.length ? `${current || (s.runes?.own && rn) ? '<h2 class="cur">Autres choix</h2>' : ''}${others.map(pickRow).join('')}` : '') + (s.runes?.own ? '' : rn) : '<div class="empty"><h1>Choisis ton rôle</h1><p class="mute">Les suggestions en dépendent. Le client ne l’a pas communiqué pour ce mode.</p></div>'}
-  ${s.close?.length ? `<p class="sm" style="margin-top:14px">${esc([s.picks[0].name, ...s.close].join(', '))} se valent : prends celui que tu maîtrises le mieux.</p>` : ''}
+  ${s.close?.length ? `<p class="sm" style="margin-top:14px">${esc([s.picks[0].name, ...s.close].join(', '))} se valent : prends celui que tu maîtrises le mieux.</p>` : ''}${fresh}
   <p class="mute sm" style="margin-top:14px;max-width:70ch">Score calculé sur ${plural(s.games, 'partie')} de ton historique, ta maîtrise, les compositions${S.stats && !s.aram ? ` et ${source(S.stats)}` : ''}. Ce n’est pas une probabilité de victoire.</p></div>
   ${s.enemies.length ? team('Équipe adverse', s.enemies, s, 'r') : '<section class="team r"><h2>Équipe adverse</h2><p class="mute">Cachée dans ce mode</p></section>'}</div>
   ${s.bans.length ? `<div class="bans" aria-label="Champions bannis">${s.bans.map((b) => `<img src="${esc(b.icon)}" alt="${esc(b.name)}" title="${esc(b.name)} (banni)">`).join('')}</div>` : ''}</div>`;
@@ -377,7 +378,7 @@ function reviewHtml(r) {
 const pickWhy = (l) => `<ul class="why">${l.map((x) => `<li><span class="${cls(x.v)}">${sign(x.v)}</span>${esc(x.t)}</li>`).join('')}</ul>`;
 function pickHtml(p, win) {
   if (!p) return '';
-  const from = `${esc(p.mine.name)} ${p.recommended ? 'faisait partie des 5 suggestions' : 'n’était pas dans les 5 suggestions'}${p.noted ? '' : ' (reconstituées)'}.`;
+  const from = `${esc(p.mine.name)} ${p.recommended ? 'faisait partie des suggestions' : 'n’était pas dans les suggestions'}${p.noted ? '' : ' (reconstituées)'}.`;
   const say = p.best ? win ? `Pari gagné, même si ${esc(p.best.name)} semblait plus adapté` : `${esc(p.best.name)} semblait plus adapté` : win ? 'Ton pick était adapté' : 'Ton pick n’était pas le problème';
   return `<section class="pk"><h2>${say}</h2><p class="mute">${from} ${p.best ? (p.best.seen ? 'L’écart se voyait dès la sélection.' : 'L’écart n’apparaît qu’après coup : difficile à prévoir à la sélection.') : 'Aucun autre de tes champions ne ressort nettement.'}</p>
   <div class="cols"><div><h3>${img(p.mine)}${esc(p.mine.name)}, ton choix</h3>${pickWhy(p.mine.why)}</div>${p.best ? `<div><h3>${img(p.best)}${esc(p.best.name)}, avec le recul</h3>${pickWhy(p.best.why)}</div>` : ''}</div>

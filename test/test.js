@@ -95,6 +95,10 @@ test('conseils : adaptés à la jungle', () => {
   const { bad } = advise(g, []);
   assert.ok(bad.some((x) => x.title === 'Aucune balise de contrôle'));
   for (const b of bad) assert.doesNotMatch(b.tip, /ta tourelle|ta vague|ta lane\.|perds la lane/, b.title);
+  // Présence en combat : la période nommée est vraiment la plus faible, chiffres à l'appui.
+  const kp = (early, late, o = {}) => advise({ ...g, m: { ...g.m, earlyTake: early }, toll: { me: 8, team: 25, foe: 30, early: { me: 2, team: 8, foe: 15 } }, takes: [...Array(early).fill({ t: 300000 }), ...Array(late).fill({ t: 1200000 })], ...o }, []).bad.find((x) => x.id === 'kp');
+  assert.match(kp(2, 6).tip, /surtout en début de partie/); assert.match(kp(2, 6).fact, /Avant 14 min : 13 % ; ensuite : 40 %\./); assert.match(kp(6, 1).tip, /surtout après 14 min/); assert.doesNotMatch(kp(3, 4).tip, /surtout/); assert.match(kp(3, 4).fact, /20 % ; ensuite : 27 %/);
+  for (const o of [{ toll: undefined }, { takes: undefined }, { toll: { me: 8, team: 25, foe: 17, early: { me: 2, team: 8, foe: 15 } } }]) { assert.doesNotMatch(kp(2, 1, o).tip, /surtout/); assert.doesNotMatch(kp(2, 1, o).fact, /Avant 14 min|NaN/); } // trop peu d'éliminations pour comparer
 });
 
 test('carte : zones et changement de côté', () => {
@@ -183,13 +187,18 @@ test('page de runes : créée après validation, suivie, jamais imposée', async
 
 test('phrase clé : une priorité claire, stable, sans contradiction', () => {
   const phrase = require('../lib/phrase'); const P = (name, pos, k = 0, d = 0, dead = false) => ({ name, pos, k, d, a: 0, dead });
-  const mk = (t, o = {}) => { const c = { ...bandCtx({ t, level: 6, gold: 300, hp: 1, ...o.now }), role: o.role || 'JUNGLE', champs: data.champs, items, games: [], level: o.level }; c.rec.board = { t, hist: [], me: 'Sejuani', role: o.role || 'JUNGLE', myKills: 1, mates: [P('Garen', 'TOP'), P('Ahri', 'MIDDLE'), P('Jinx', 'BOTTOM', o.adc || 0), P('Leona', 'UTILITY')], foes: [P('Malphite', 'TOP'), P('Zed', 'MIDDLE', o.zed || 0), P('Ashe', 'BOTTOM', 0, o.ashe || 0, o.down), P('Lux', 'UTILITY'), P('Vi', 'JUNGLE', 0, 0, o.down)] }; return c; };
+  const mk = (t, o = {}) => { const c = { ...bandCtx({ t, level: 6, gold: 300, hp: 1, ...o.now }), role: o.role || 'JUNGLE', champs: data.champs, items, games: [], level: o.level }; c.rec.board = { t, hist: [], me: 'Sejuani', role: o.role || 'JUNGLE', myKills: 1, mates: [P('Garen', 'TOP'), P('Ahri', 'MIDDLE'), P('Jinx', 'BOTTOM', o.adc || 0), P('Leona', 'UTILITY')], foes: [P('Malphite', 'TOP'), P('Zed', 'MIDDLE', o.zed || 0), P('Ashe', 'BOTTOM', o.kills || 0, o.ashe || 0, o.down), P('Lux', 'UTILITY', o.lux || 0, o.lux ? 4 : 0), P('Vi', 'JUNGLE', 0, 0, o.down)] }; return c; };
   const text = (c) => band.cells(c)[0].groups[0].cells.find((x) => x.t).t;
   assert.equal(text(mk(400, { ashe: 3 })), 'Bot en avance face à Ashe'); assert.equal(text(mk(400)), 'Camps, vision ou gank'); assert.match(text(mk(400, { now: { gold: 1500 } })), /^1\s500 or à dépenser$/);
   assert.equal(text(mk(1200, { down: true })), 'Plus nombreux : tourelle ou objectif'); assert.equal(text(mk(400, { role: 'TOP' })), 'Vague, échange ou vision'); assert.equal(text(mk(400, { role: 'UTILITY' })), 'Avec Jinx : échange ou vision');
-  const late = mk(1200, { ashe: 4 }); assert.equal(text(late), 'Ashe : fragile, gros dégâts'); late.rec.now.t = 1203; late.rec.now.gold = 1500; assert.equal(text(late), 'Ashe : fragile, gros dégâts'); late.rec.now.t = 1210; assert.match(text(late), /or à dépenser$/); assert.equal(late.rec.keys.length, 2);
+  const late = mk(1200, { ashe: 4, kills: 3 }); assert.equal(text(late), 'Ashe : fragile, 3/4/0'); late.rec.now.t = 1203; late.rec.now.gold = 1500; assert.equal(text(late), 'Ashe : fragile, 3/4/0'); late.rec.now.t = 1210; assert.match(text(late), /or à dépenser$/); assert.equal(late.rec.keys.length, 2);
   // Jamais X signalé comme fragile et comme dangereux en même temps ; rien d'offensif quand les aides sont retirées par le rang.
   const z = mk(1200, { zed: 9 }); assert.doesNotMatch(text(z), /Zed/); assert.doesNotMatch(text(mk(400, { ashe: 3, level: 1 })), /en avance/); assert.equal(phrase.prey({ foes: [] }, data.champs), null);
+  // Une cible fragile qui ne pèse rien n'est jamais nommée, même morte souvent ; celle qui a vraiment des éliminations passe devant.
+  assert.doesNotMatch(text(mk(1200, { ashe: 8 })), /Ashe|fragile/); assert.match(text(mk(1200, { ashe: 8, lux: 5 })), /^Lux : fragile, 5\/4\/0$/); assert.match(text(mk(1200, { ashe: 9, kills: 1, lux: 4 })), /^Lux/);
+  // Déjà nommée, elle le reste à valeur proche.
+  const [x, y] = data.champs.filter((c) => c.tank === 1 && c.damage === 3).map((c) => c.name); const two = (prey, k = 4) => phrase.prey({ prey, foes: [{ ...P(x, 'BOTTOM', 4), a: 1 }, P(y, 'MIDDLE', k), P('Malphite', 'TOP')] }, data.champs)?.name;
+  assert.equal(two(null), x); assert.equal(two(y), y); assert.equal(two(x, 7), y); // un écart net fait changer de nom
 });
 
 // Riot refuse les applications qui dictent les décisions : la phrase donne un fait ou plusieurs choix, jamais un ordre.
@@ -522,6 +531,8 @@ test('ganks : seulement en jungle, quand c’est faisable, la cible attrapable d
   // Le jungler adverse actif passe devant les autres dangers avant 14 min.
   const bd = (o) => ({ board: { t: 500, hist: [], me: 'Sejuani', role: 'JUNGLE', mates: up.mates, foes: [P('Malphite', 'TOP', 4), P('Vi', 'JUNGLE', 1, 0, 1)], ...o } });
   assert.equal(require('../lib/board').read(bd()).avoid.who[0].name, 'Vi'); assert.equal(require('../lib/board').read(bd({ foes: [P('Malphite', 'TOP', 4), P('Vi', 'JUNGLE')] })).avoid.who[0].name, 'Malphite');
+  // Sauf quand un autre adversaire domine nettement.
+  assert.equal(require('../lib/board').read(bd({ foes: [P('Malphite', 'TOP', 7, 1), P('Vi', 'JUNGLE', 1, 0, 1)] })).avoid.who[0].name, 'Malphite'); assert.equal(require('../lib/board').read(bd({ foes: [P('Malphite', 'TOP', 7, 1), P('Vi', 'JUNGLE', 5)] })).avoid.who[0].name, 'Vi');
   const foes = mk().rec.board.foes; const down = foes.map((p) => (p.pos === 'BOTTOM' || p.pos === 'UTILITY' ? { ...p, dead: true } : p));
   assert.ok(gank.options(mk({}, { foes: down })).every((x) => x.lane !== 'bot'));
   const lost = foes.map((p) => (p.pos === 'BOTTOM' ? { ...p, k: 6 } : p)); assert.ok(gank.options(mk({}, { foes: lost })).every((x) => x.lane !== 'bot'));
