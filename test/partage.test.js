@@ -83,7 +83,7 @@ test('collecte pilotée : les autres rangs après le tien, seulement si c’est 
   // Relance de l'application : les groupes terminés le restent ; au nouveau patch, tout recommence.
   const q = on.create(); q.tick(LIVE); end(all[5], { end: 'objectif', matches: 30000 }); q.tick(LIVE); assert.equal(all.length, 6); q.tick({ ...LIVE, patch: '17.1' }); end(all[6], { end: 'objectif', matches: 30000 }); q.tick({ ...LIVE, patch: '17.1' }); assert.match(all[7].args, /GOLD,PLATINUM --patch 17.1.*partage/);
   // Changement de rang pendant un groupe : ta collecte reprend la main.
-  q.tick({ ...LIVE, patch: '17.1', rank: 'SILVER' }); await new Promise((r) => setTimeout(r, 20)); q.tick({ ...LIVE, patch: '17.1', rank: 'SILVER' }); assert.equal(all.length, 9); assert.equal(all[8].args, '--serveur euw1 --rangs SILVER,GOLD --patch 17.1');
+  q.tick({ ...LIVE, patch: '17.1', rank: 'SILVER' }); assert.equal(all.length, 8); for (let i = 0; i < 200 && all.length < 9; i++) { await new Promise((r) => setTimeout(r, 10)); q.tick({ ...LIVE, patch: '17.1', rank: 'SILVER' }); } assert.equal(all.length, 9); assert.equal(all[8].args, '--serveur euw1 --rangs SILVER,GOLD --patch 17.1');
 });
 
 const freePort = () => new Promise((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
@@ -96,6 +96,6 @@ test('application complète, sans clé : les statistiques fournies servent dès 
   let events = ''; const at = Date.now(); const now = () => { try { return JSON.parse(events.split('\n\n').filter((x) => x.startsWith('data: ')).at(-1).slice(6)); } catch { return null; } };
   while (!out.includes('prêt') && Date.now() - at < 30000) await new Promise((r) => setTimeout(r, 100)); http.get({ host: '127.0.0.1', port, path: '/events' }, (r) => r.on('data', (b) => { events += b; }).on('error', () => {})).on('error', () => {});
   while (!(now()?.stats?.tiers?.join() === 'GOLD') && Date.now() - at < 40000) await new Promise((r) => setTimeout(r, 100));
-  const s = now(); assert.equal(s.collect.status, 'nokey'); assert.deepEqual([s.stats.shared, s.stats.near, s.stats.matches, s.stats.tiers.join()], [true, true, 5000, 'GOLD'], out); // le joueur de démonstration est Or
+  const s = now(); assert.equal(s.collect.status, 'nokey'); assert.equal(s.shipped, true); assert.deepEqual([s.stats.shared, s.stats.near, s.stats.matches, s.stats.tiers.join()], [true, true, 5000, 'GOLD'], out); // le joueur de démonstration est Or
   assert.ok(!fs.existsSync(path.join(dir, 'stats.json')) && !fs.existsSync(path.join(dir, 'monde')));
 });

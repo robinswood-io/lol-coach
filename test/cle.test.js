@@ -59,7 +59,8 @@ test('collecte pilotée : bons réglages, progression, reprise au bon moment', a
   // Objectif atteint : repos, puis nouveau patch.
   all[0].emit('message', { end: 'objectif', matches: 30000 }); all[0].emit('exit', 0); assert.equal(p.view().status, 'done'); clock += 3600e3; p.tick(LIVE); assert.equal(all.length, 1); p.tick({ ...LIVE, patch: '17.1' }); assert.equal(all.length, 2);
   // Changement de rang pendant la collecte : elle s'arrête avant de repartir, jamais deux à la fois.
-  p.tick({ ...LIVE, patch: '17.1', rank: 'SILVER' }); p.tick({ ...LIVE, patch: '17.1', rank: 'SILVER' }); assert.equal(all.length, 2); await wait(20); assert.equal(all[1].got, 'stop'); assert.equal(all.length, 2); p.tick({ ...LIVE, patch: '17.1', rank: 'SILVER' }); assert.equal(all.length, 3); assert.ok(all[2].args.includes('SILVER,GOLD'));
+  p.tick({ ...LIVE, patch: '17.1', rank: 'SILVER' }); p.tick({ ...LIVE, patch: '17.1', rank: 'SILVER' }); assert.equal(all.length, 2); await wait(20); assert.equal(all[1].got, 'stop'); assert.equal(all.length, 2); for (let i = 0; i < 200 && all.length < 3; i++) { p.tick({ ...LIVE, patch: '17.1', rank: 'SILVER' }); await wait(10); } assert.equal(all.length, 3); // attend la fin réelle de l'arrêt, même sur un PC chargé
+  assert.ok(all[2].args.includes('SILVER,GOLD'));
   // Panne : nouvel essai plus tard, avec l'explication.
   all[2].emit('message', { error: 'busy', text: 'une autre collecte est déjà en cours' }); all[2].emit('exit', 1); assert.equal(p.view().status, 'wait'); assert.match(p.view().error, /autre collecte/); const s = { ...LIVE, patch: '17.1', rank: 'SILVER' }; p.tick(s); assert.equal(all.length, 3); clock += 601e3; p.tick(s); assert.equal(all.length, 4);
   // Clé expirée : pas de nouvel essai avant une nouvelle clé.

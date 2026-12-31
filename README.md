@@ -9,7 +9,7 @@
 **Pendant la sélection des champions**
 - Suggère des picks d'après ton historique, ta maîtrise et les deux équipes, à mesure que les champions se dévoilent.
 - Adapte les runes recommandées par Riot aux deux équipes. Si tu l'actives, elle les charge dans une page « LoL Coach », toujours la même.
-- Suggère des champions adaptés à ton style de jeu, d'après tes parties et celles de ton rang.
+- Suggère des champions adaptés à ton style de jeu, d'après tes parties et celles de ton rang (avec ta clé Riot).
 - Trace l'évolution de tes LP en classée solo/duo, partie par partie.
 - Montre les sorts d'invocateur les plus joués et l'ordre des compétences recommandé par Riot. Si tu l'actives, elle choisit les deux sorts dans League, sans changer leurs touches.
 - Affiche les compétences avec les lettres de ton clavier, AZERTY ou QWERTY. Le choix est automatique et se change dans les Paramètres.
@@ -26,10 +26,10 @@
 - Tes morts et tes ganks sur la carte, comparés à ceux de ton adversaire direct.
 - Un objectif suivi de partie en partie et un profil qui se précise avec le temps.
 
-**Statistiques de parties classées**
+**Statistiques de parties classées** (facultatif)
+- Colle ta propre clé Riot dans les Paramètres : l'application recueille des parties de ton serveur, à ton rang et au suivant.
 - Elles affinent les picks, les bans, les runes et les sorts, et comparent ton jeu à celui des joueurs des mêmes champions.
-- Quand la version en contient, elles sont fournies avec l'application : aucune clé Riot n'est nécessaire. L'application choisit le groupe de rangs le plus proche du tien et l'affiche toujours.
-- Facultatif : colle ta propre clé Riot dans les Paramètres pour recueillir aussi des parties de ton serveur, à ton rang et au suivant.
+- Sans clé, tout le reste fonctionne.
 
 La Faille de l'invocateur est la mieux prise en charge. La partie accélérée et l'ARAM ont des conseils adaptés ; les autres modes sont plus limités.
 

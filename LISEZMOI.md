@@ -41,7 +41,7 @@ Bilan des conseils (`lib/review.js`) : missions réussies et achats suivis, affi
 ## Statistiques mondiales
 ### Fournies avec l'application
 `lib/stats-partagees.js` (`lib/partage.js`) contient des totaux par champion, rôle et groupe de rangs : aucune partie, aucun joueur. L'application prend le groupe le plus proche du rang du joueur, puis le patch le plus récent, puis le plus grand nombre de parties, et fait ensuite les calculs personnels sur son PC. Les statistiques recueillies avec la clé du joueur passent devant quand elles conviennent mieux. Elles sont ignorées après 2 patchs.
-Ce fichier n'est pas dans le dépôt. Il est créé par `installeur/partager.js` et ajouté au paquet seulement avec `installeur\publier.ps1 -Collecte "<dossier app\data>"`. Il faut 5 000 parties par groupe de rangs.
+Ce fichier n'est pas dans le dépôt. Il est créé par `installeur/partager.js` et ajouté au paquet seulement avec `installeur\publier.ps1 -Collecte "<dossier app\data>"`. Il faut 5 000 parties par groupe de rangs. La version 1.5.0 n'en contient pas : Riot demande une clé de production pour cet usage.
 Pour recueillir aussi les autres groupes, ajoute `"share": true` dans `data/collecte.json` : une fois ton rang terminé, la collecte continue avec Or et Platine, puis Émeraude et Diamant (15 000 parties chacun).
 
 ### Avec ta propre clé (facultatif)

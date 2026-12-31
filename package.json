@@ -1,6 +1,6 @@
 {
   "name": "lol-coach",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "Coach League of Legends local : picks, runes, bandeau en jeu et analyse d’après-partie",
   "fenetre": "1",

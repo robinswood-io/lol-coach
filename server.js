@@ -68,7 +68,7 @@ let retries = 0; // nouveaux essais pour les parties que Riot n'avait pas encore
 let lastSync = 0;
 let loadedAt = 0;
 let openedFor = null; // client League pour lequel la page a déjà été ouverte
-const state = { demo: DEMO, connected: false, phase: 'None', me: null, sync: null, select: null, pending: false, playing: null, latest: null, error: null, build: null, mode: null, slots: null };
+const state = { demo: DEMO, connected: false, phase: 'None', me: null, sync: null, select: null, pending: false, playing: null, latest: null, error: null, build: null, mode: null, slots: null, shipped: partage.shipped().length > 0 };
 const clients = new Set();
 
 // ---------- diffusion vers l'interface ----------
