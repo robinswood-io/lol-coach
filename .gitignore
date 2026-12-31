@@ -4,6 +4,8 @@ partage/
 .claude/
 node_modules/
 maj/
+# Statistiques à livrer : ajoutées au paquet seulement sur demande (publier.ps1 -Collecte)
+lib/stats-partagees.js
 avant/
 *.zip
 *.log

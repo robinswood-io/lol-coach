@@ -15,8 +15,10 @@ const runes = require('./lib/runes');
 const runePage = require('./lib/runepage');
 const spells = require('./lib/spells');
 const skillData = require('./lib/skills');
+const clavier = require('./lib/clavier');
 const lp = require('./lib/lp');
 const style = require('./lib/style');
+const partage = require('./lib/partage');
 const clear = require('./lib/clear');
 const missions = require('./lib/missions');
 const bandView = require('./lib/band');
@@ -48,8 +50,8 @@ fs.mkdirSync(DATA, { recursive: true });
 
 let data; // champions
 let items; // objets
-let world = null; // statistiques mondiales par patch, si elles ont été collectées
-let worldAt = null; let worldSeen = 0;
+let world = null; // statistiques mondiales par patch : livrées avec l'application, ou recueillies avec la clé du joueur
+let worldAt = null; let worldSeen = 0; let worldTier = null;
 let conn = null; // connexion au client
 let me = null; // invocateur connecté
 let mastery = [];
@@ -228,7 +230,10 @@ let spellAuto = false; let spellFollow = spells.start(); // validé à part : ac
 try { const x = JSON.parse(fs.readFileSync(RUNE_FILE, 'utf8')); runeAuto = x.auto === true; spellAuto = x.spells === true; } catch { /* jamais validé */ }
 const saveImports = () => fs.writeFileSync(RUNE_FILE, JSON.stringify({ auto: runeAuto, spells: spellAuto }));
 /** Ordre des compétences du patch en cours, relu quand le patch change. */
-let skillBook = null; const skills = () => (skillBook?.version === data.version ? skillBook : (skillBook = skillData.create({ dir: DATA, version: data.version })));
+let skillBook = null; const skills = () => (skillBook?.version === data.version ? skillBook : (skillBook = skillData.create({ dir: DATA, version: data.version, letters: keyboard.letters })));
+/** Lettres des compétences : A, Z, E, R ou Q, W, E, R selon le clavier. */
+const keyboard = clavier.create({ dir: DATA, changed: () => { state.keys = keyboard.view(); lobbyKey = ''; lobbyAt = 0; push(); } });
+state.keys = keyboard.view(); keyboard.refresh();
 async function importSpells(set, st, mineId, session) {
   if (!set) return null; const own = set.own ? set.spells : null; const was = spellFollow.status;
   // Rôle inconnu sur une carte à rôles : rien n'est écrit sans un clic, le Châtiment pourrait manquer.
@@ -435,14 +440,15 @@ async function loadData() {
   items = await itemData.load(DATA, c.version); data = c; loadedAt = Date.now();
   loadWorld(true);
 }
-/** Statistiques mondiales (data/stats.json) : relues quand la collecte les met à jour. */
+/** Statistiques mondiales : choisies selon le rang, et relues quand la collecte met à jour data/stats.json. */
 function loadWorld(force) {
-  if (!force && Date.now() - worldSeen < 60000) return; worldSeen = Date.now();
+  const tier = state.me ? state.me.rank?.tier || null : worldTier; // League fermé : le dernier rang connu
+  if (!force && tier === worldTier && Date.now() - worldSeen < 60000) return; worldSeen = Date.now(); worldTier = tier;
   let at = null; try { at = fs.statSync(path.join(DATA, worldStats.FILE)).mtimeMs; } catch { /* jamais collectées */ }
-  if (!force && at === worldAt) return; worldAt = at;
-  world = at == null ? null : worldStats.load(DATA, data.version);
-  worldStats.applyRoles(data.champs, world); state.stats = worldStats.describe(world);
-  if (at != null) log(world ? `Statistiques : ${world.matches} parties classées, patch ${world.patch}.` : 'Statistiques ignorées : trop peu de parties, ou patch trop ancien.');
+  const sig = `${at}:${tier}`; if (!force && sig === worldAt) return; worldAt = sig;
+  const best = partage.choose({ own: at == null ? null : worldStats.read(DATA), tier, version: data.version }); world = best?.stats || null;
+  worldStats.applyRoles(data.champs, world); state.stats = world && { ...worldStats.describe(world), shared: best.shared, near: best.near };
+  if (world || at != null) log(world ? `Statistiques${best.shared ? ' livrées avec l’application' : ''} : ${world.matches} parties classées, patch ${world.patch}, ${state.stats.tiers.join(' et ')}.` : 'Statistiques ignorées : trop peu de parties, ou patch trop ancien.');
 }
 function disconnect() {
   if (conn) log('Client League fermé.');
@@ -615,6 +621,7 @@ function handle(req, res) {
     if (on || q.has('pick')) Object.assign(spellFollow, { force: q.has('pick') || spellFollow.force, last: null, status: 'idle', error: null });
     return json({ ok: true });
   }
+  if (url.pathname === '/api/keys' && req.method === 'POST') return void keyboard.set(url.searchParams.get('mode')).then((ok) => json({ ok }, ok ? 200 : 400)).catch((e) => { log(`Clavier : ${e.message}`); json({ error: 'save' }, 500); });
   // La clé arrive dans le corps, jamais dans l'adresse, et n'est jamais renvoyée.
   if (url.pathname === '/api/key' && req.method === 'POST') {
     if (!canCollect) return json({ error: 'demo' }, 409);

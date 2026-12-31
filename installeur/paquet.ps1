@@ -1,5 +1,5 @@
 # Cree un paquet a partager : liste fermee de fichiers, jamais de donnees de joueur.
-param([Parameter(Mandatory)][string]$Travail, [Parameter(Mandatory)][string]$Zip, [string]$Maj, [string]$Fenetre, [string]$Installeur)
+param([Parameter(Mandatory)][string]$Travail, [Parameter(Mandatory)][string]$Zip, [string]$Maj, [string]$Fenetre, [string]$Installeur, [string]$Statistiques)
 $ErrorActionPreference = 'Stop'
 $src = Split-Path $PSScriptRoot -Parent; $dir = Join-Path $Travail 'LoL Coach'; $app = Join-Path $dir 'app'
 if (Test-Path $dir) { throw "$dir existe deja." }
@@ -7,6 +7,9 @@ New-Item -ItemType Directory -Force (Join-Path $app 'moteur') | Out-Null
 $ico = Join-Path $app 'lolcoach.ico'
 & (Join-Path $PSScriptRoot 'icone.ps1') -Ico $ico -Png (Join-Path $Travail 'icone.png')
 foreach ($d in 'lib', 'public') { New-Item -ItemType Directory (Join-Path $app $d) | Out-Null; Copy-Item (Join-Path $src "$d\*") (Join-Path $app $d) }
+# Statistiques partagees : livrees seulement si elles sont demandees, jamais parce qu'un fichier traine.
+$st = Join-Path $app 'lib\stats-partagees.js'; if (Test-Path $st) { Remove-Item $st }
+if ($Statistiques) { Copy-Item $Statistiques $st }
 # Aucune donnee fictive dans le paquet : ni client simule, ni bandeau de demonstration.
 $page = Join-Path $app 'public\index.html'; $t = [IO.File]::ReadAllText($page); $n = [regex]::Replace($t, '<div id="demo"[^\n]*\n', ''); if ($n -eq $t) { throw 'Bandeau de demonstration introuvable.' }; [IO.File]::WriteAllText($page, $n)
 Copy-Item (Join-Path $src 'server.js'), (Join-Path $src 'superviseur.js'), (Join-Path $src 'bandeau.ps1'), (Join-Path $src 'package.json') $app

@@ -12,6 +12,8 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const tiers = (l) => Object.keys(TIER).filter((t) => l.includes(t)).map((t) => TIER[t]).join(', ').replace(/, ([^,]*)$/, ' et $1');
 /** Provenance des statistiques mondiales. */
 const source = (s) => `${num(s.matches, 0)} parties classées (patch ${s.patches.map(esc).join(' et ')}, ${tiers(s.tiers)})`;
+/** « de ton rang » si les statistiques le couvrent, sinon les rangs réels. */
+const ofRank = () => (S.stats?.near ? 'de ton rang' : tiers(S.stats?.tiers || []));
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 const img = (c) => (c?.icon ? `<img src="${esc(c.icon)}" alt="">` : '<span class="ph"></span>');
 const art = (c) => { const id = c?.icon?.match(/(\d+)\.png/)?.[1]; return id ? `<img class="art" src="https://cdn.communitydragon.org/latest/champion/${id}/splash-art/centered" alt="">` : ''; };
@@ -244,7 +246,7 @@ function gapRow(r) {
 }
 /** Toi face aux joueurs des rangs collectés, à champion et résultat égaux. */
 function peersHtml(r, who) {
-  return r ? `<section style="margin-top:34px"><h2>Face aux ${who} ${tiers(r.tiers)}</h2><p class="mute" style="max-width:76ch;margin-bottom:12px">Tes ${r.n} dernières parties classées solo (${plural(r.w, 'victoire')}). Chacune est comparée à la moyenne des joueurs du même champion, victoires avec victoires et défaites avec défaites. En gras coloré, un écart régulier ; les autres peuvent être dus au hasard.</p>
+  return r ? `<section style="margin-top:34px"><h2>Face aux ${who} ${tiers(r.tiers)}</h2><p class="mute" style="max-width:76ch;margin-bottom:12px">Tes ${r.n} dernières parties classées solo (${plural(r.w, 'victoire')}). Chacune est comparée à la moyenne des joueurs du même champion, victoires avec victoires et défaites avec défaites. En gras coloré, un écart régulier ; les autres peuvent être dus au hasard.${S.stats && !S.stats.near ? ' Ton rang n’est pas encore couvert : ces rangs sont les plus proches, donc une partie de l’écart peut venir de là.' : ''}</p>
     <div class="scroll"><table><thead><tr><th></th><th>Toi</th><th>Eux</th><th>Écart</th></tr></thead><tbody>${r.rows.map((x) => `<tr><td>${esc(x.label)}</td><td class="v ${x.clear ? cls(x.score) : ''}">${num(x.me, x.d)}</td><td>${num(x.ref, x.d)}</td><td>${dv(x.me, x.ref, x.better)}</td></tr>`).join('')}</tbody></table></div></section>` : '';
 }
 const PROF = {
@@ -285,16 +287,16 @@ function prof() {
 const CLASS = { tank: 'Tank', fighter: 'Combattant', mage: 'Mage', assassin: 'Assassin', marksman: 'Tireur', support: 'Support' };
 const andList = (l) => l.join(', ').replace(/, ([^,]*)$/, ' et $1');
 function styleHtml(s, who) {
-  if (!s) return S.stats ? `<section><h2>Champions adaptés à ton style</h2><p class="mute">Il faut au moins 10 classées solo/duo à ton rôle, et assez de parties recueillies à ton rang. Cette liste apparaîtra toute seule.</p></section>` : '';
+  if (!s) return S.stats ? `<section><h2>Champions adaptés à ton style</h2><p class="mute">Il faut au moins 10 classées solo/duo à ton rôle. Cette liste apparaîtra toute seule.</p></section>` : '';
   const said = s.traits.filter((t) => t.clear).map((t) => t.text); const card = (x) => `<article class="pick">${img(x)}<div><h3>${esc(x.name)}</h3><p class="mute sm">${[x.classes.map((c) => CLASS[c] || c).join(' et ').replace(/ et (.)/, (_, c) => ' et ' + c.toLowerCase()), x.hard ? `difficulté ${x.hard} sur 3` : '', x.played ? `${x.played.w} V, ${x.played.n - x.played.w} D avec toi` : ''].filter(Boolean).join(' · ')}</p>${why(x, 3)}</div><div class="num" title="Points de victoire estimés">${sign(x.total)}</div></article>`;
   const col = (t, l, none) => `<div><h3>${t}</h3>${l.map(card).join('') || `<p class="mute">${none}</p>`}</div>`;
-  return `<section class="sty"><h2>Champions adaptés à ton style</h2><p>${said.length ? `À champion et résultat égaux, ${andList(said)} que les autres ${who} de ton rang. Voici les champions qui gagnent quand même avec ce jeu.` : `Tu joues à peu près comme les autres ${who} de ton rang, donc ton style n’écarte aucun champion. Voici ceux qui gagnent le plus à ce rôle.`}</p>
+  return `<section class="sty"><h2>Champions adaptés à ton style</h2><p>${said.length ? `À champion et résultat égaux, ${andList(said)} que les ${S.stats?.near ? 'autres ' : ''}${who} ${ofRank()}. Voici les champions qui gagnent quand même avec ce jeu.` : `Tu joues à peu près comme les ${S.stats?.near ? 'autres ' : ''}${who} ${ofRank()}, donc ton style n’écarte aucun champion. Voici ceux qui gagnent le plus à ce rôle.`}</p>
   <div class="cols">${col('À essayer', s.learn, 'Aucun nouveau champion ne ressort nettement.')}${col('Que tu connais déjà', s.known, 'Aucun de tes champions ne ressort nettement.')}</div>
   ${s.avoid.length ? `<div class="cols av">${col('Moins faits pour toi', s.avoid, '')}</div>` : ''}
-  <p class="mute sm">Chiffre à droite : points de victoire estimés face à un champion moyen, d’après ${s.n} de tes classées solo et ${num(S.stats?.matches, 0)} parties de ton rang. C’est une tendance, pas une garantie, et un nouveau champion demande quelques parties d’adaptation. La liste suit ton jeu actuel et change avec lui.</p></section>`;
+  <p class="mute sm">Chiffre à droite : points de victoire estimés face à un champion moyen, d’après ${s.n} de tes classées solo et ${num(S.stats?.matches, 0)} parties ${ofRank()}. C’est une tendance, pas une garantie, et un nouveau champion demande quelques parties d’adaptation. La liste suit ton jeu actuel et change avec lui.</p></section>`;
 }
-/** Sans statistiques, dit comment obtenir la comparaison, ou qu'elle arrive. */
-const peersHint = (who) => `<p class="mute" style="margin-top:34px">${S.collect?.status === 'running' ? `La comparaison avec les ${who} de ton rang apparaîtra après 500 parties recueillies.` : `Pour te comparer aux ${who} de ton rang, <button class="lk2" data-v="set">${S.collect?.key ? 'relance la collecte dans les paramètres' : 'ajoute ta clé Riot dans les paramètres'}</button>.`}</p>`;
+/** Statistiques livrées trop anciennes pour le patch : dit comment retrouver la comparaison, ou qu'elle arrive. */
+const peersHint = (who) => `<p class="mute" style="margin-top:34px">${S.collect?.status === 'running' ? `La comparaison avec les ${who} de ton rang apparaîtra après 500 parties recueillies.` : `La comparaison avec les ${who} de ton rang reviendra avec la prochaine mise à jour de LoL Coach. Tu peux aussi <button class="lk2" data-v="set">${S.collect?.key ? 'relancer ta collecte' : 'ajouter ta clé Riot'}</button>.`}</p>`;
 
 // ---------- paramètres ----------
 const PORTAL = '<a href="https://developer.riotgames.com/" target="_blank" rel="noopener">developer.riotgames.com</a>';
@@ -320,14 +322,20 @@ function collectText(c) {
     wait: `Interrompue : ${esc(c.error)}. Nouvel essai dans quelques minutes.`,
   }[c.status] || '';
 }
+/** Lettres des compétences, selon le clavier. */
+function keysHtml(k) {
+  if (!k) return ''; const name = { azerty: 'AZERTY', qwerty: 'QWERTY' }[k.found];
+  return `<h2>Touches des compétences</h2><div class="bs" style="margin:12px 0">${seg('keys', { auto: `Automatique${name ? ` (${name})` : ''}`, azerty: 'A Z E R', qwerty: 'Q W E R' }, k.mode, 'Touches des compétences')}</div>
+  <p class="mute" style="margin-bottom:34px">Lettres affichées pour l’ordre des compétences, dans l’application et dans le bandeau : <b>${k.letters.join('&nbsp;')}</b>. En automatique, elles suivent le clavier par défaut de Windows.</p>`;
+}
 function settings() {
   const c = S.collect; if (!c) return '';
-  const intro = '<h1 style="font-size:30px;margin-bottom:22px">Paramètres</h1><h2>Statistiques de ton rang</h2><p>Avec une clé Riot, l’application recueille des parties classées de ton rang et du suivant. Elle s’en sert pour les picks, les bans, les runes et la comparaison de ton profil. C’est facultatif : sans clé, tout le reste fonctionne.</p>';
+  const intro = '<h1 style="font-size:30px;margin-bottom:22px">Paramètres</h1>' + `${keysHtml(S.keys)}<h2>Statistiques</h2><p>${S.stats ? `LoL Coach utilise ${source(S.stats)}, ${S.stats.shared ? 'fournies avec l’application' : 'recueillies avec ta clé'}. Elles servent aux picks, aux bans, aux runes, aux sorts et à ton profil.` : 'Les statistiques fournies avec cette version sont trop anciennes pour le patch actuel. La prochaine mise à jour en apportera de nouvelles.'}</p><p>Tu n’as pas besoin de clé Riot. Si tu en ajoutes une, l’application recueille aussi des parties de ton serveur, à ton rang et au suivant, et garde les statistiques qui te correspondent le mieux.</p>`;
   if (!c.key) return `<section class="set">${intro}${GUIDE}${keyForm()}${SAFE}</section>`;
   if (c.status === 'refused') return `<section class="set">${intro}<p class="warn" style="margin-top:16px">Riot n’accepte plus ta clé. Une clé de développement expire au bout de 24 h. Les statistiques déjà recueillies restent utilisées.</p>${GUIDE}${keyForm()}${SAFE}<button class="lk2" data-key="remove">Supprimer la clé</button></section>`;
   return `<section class="set">${intro}<div class="bs" style="margin-top:20px">${seg('collect', { on: 'Collecte activée', off: 'Arrêtée' }, c.on ? 'on' : 'off', 'Collecte des statistiques')}</div>
   ${c.on && c.matches != null ? `<div class="load" role="progressbar" aria-label="Avancement de la collecte" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, Math.floor((100 * c.matches) / c.target))}"><i style="width:${Math.min(100, (100 * c.matches) / c.target).toFixed(1)}%"></i></div>` : ''}
-  <p role="status">${collectText(c)}</p>${c.tiers && c.on ? `<p class="mute">Rangs recueillis : ${tiers(c.tiers)}, d’après ton rang en solo/duo.</p>` : ''}
+  <p role="status">${collectText(c)}</p>${c.tiers && c.on ? `<p class="mute">Rangs recueillis : ${tiers(c.tiers)}, ${c.sharing ? 'pour les statistiques fournies avec l’application' : 'd’après ton rang en solo/duo'}.</p>` : ''}
   <h2 style="margin-top:34px">Clé Riot</h2>${ui.key ? `${GUIDE}${keyForm()}` : '<p>Une clé est enregistrée sur ce PC.</p>'}
   <p style="margin:12px 0"><button class="lk2" data-key="${ui.key ? 'cancel' : 'replace'}">${ui.key ? 'Annuler' : 'Remplacer la clé'}</button> &nbsp; <button class="lk2" data-key="remove">Supprimer la clé</button></p>${SAFE}</section>`;
 }
@@ -559,6 +567,7 @@ document.addEventListener('click', async (e) => {
   if (d.g) { view = 'hist'; await openGame(Number(d.g)); scrollTo(0, 0); }
   if (d.seg === 'band' || d.seg === 'bandpos') fetch(`/api/overlay?${d.seg === 'band' ? 'on' : 'pos'}=${d.val}`, { method: 'POST' });
   else if (d.seg === 'collect') fetch('/api/collect?on=' + (d.val === 'on' ? 1 : 0), { method: 'POST' });
+  else if (d.seg === 'keys') fetch('/api/keys?mode=' + d.val, { method: 'POST' });
   else if (d.seg === 'role') fetch('/api/role?r=' + d.val, { method: 'POST' });
   else if (d.seg) { ui[d.seg] = d.val; render(); }
 });
@@ -596,7 +605,7 @@ async function onState(e) {
     if (S.latest && (fresh || !detail)) { if (fresh && S.phase !== 'ChampSelect') { view = 'hist'; ui.game = 'sum'; } await openGame(S.latest); }
     if (!S.latest) { detail = null; sel = null; }
   }
-  const about = `${S.goalAt}|${S.stats?.matches}|${S.lpAt}`; if (about !== lastGoal) { lastGoal = about; await loadList(); if (sel) await openGame(sel); }
+  const about = `${S.goalAt}|${S.stats?.matches}|${S.stats?.tiers}|${S.lpAt}`; if (about !== lastGoal) { lastGoal = about; await loadList(); if (sel) await openGame(sel); }
   render();
 }
 function listen() {

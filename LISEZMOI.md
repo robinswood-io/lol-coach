@@ -27,6 +27,7 @@ Runes (`lib/runes.js`) : pages recommandées par Riot, classées selon les deux 
 
 Sorts (`lib/spells.js`) : la paire la plus jouée à ton rang pour ce champion et ce rôle, une seconde si elle est courante (15 % des parties), sinon le choix de Riot. L'import garde chaque sort à sa touche et s'arrête si tu changes tes sorts toi-même.
 Compétences (`lib/skills.js`) : ordre recommandé par Riot pour ce champion et ce rôle, lu dans les fichiers publics du jeu et gardé dans `data/competences.json` pour le patch en cours.
+Touches (`lib/clavier.js`) : A, Z, E, R sur un clavier AZERTY, sinon Q, W, E, R. League nomme les touches par leur place sur un clavier américain, donc c'est la disposition par défaut de Windows qui compte. Le choix fait dans les Paramètres est gardé dans `data/clavier.json`. Des touches changées dans League ne sont pas prises en compte.
 
 Achats (`lib/buy.js`) : objets habituels par type de champion et poids de chaque critère, à ajuster à l'usage.
 
@@ -37,8 +38,14 @@ Modes de jeu (`lib/modes.js`) : ce qui est actif en Faille classique, partie acc
 Autres rôles (`lib/roles.js`) : repères, missions, or de retour et plan de lane selon le rôle et la classe du champion. Le rôle est celui de la partie en cours, pas ton rôle habituel.
 Bilan des conseils (`lib/review.js`) : missions réussies et achats suivis, affichés après la partie. La réussite récente règle la difficulté et la fréquence des missions.
 
-## Statistiques mondiales (facultatif)
-Chacun peut coller sa propre clé Riot dans la page Paramètres. L'application la vérifie (`probe`, `lib/riot.js`), puis lance elle-même la collecte (`lib/pilote.js`) dans un processus à part, en priorité basse. `lib/collecte.js` échantillonne des parties classées solo/duo du serveur du joueur, à son rang et au suivant, et les résume par patch dans `data/stats.json` (`lib/stats.js`). L'application relit ce fichier dans la minute et s'en sert pour les picks, les bans, les runes principales, les sorts d'invocateur et les rôles réels des champions. Sans lui, rien ne change.
+## Statistiques mondiales
+### Fournies avec l'application
+`lib/stats-partagees.js` (`lib/partage.js`) contient des totaux par champion, rôle et groupe de rangs : aucune partie, aucun joueur. L'application prend le groupe le plus proche du rang du joueur, puis le patch le plus récent, puis le plus grand nombre de parties, et fait ensuite les calculs personnels sur son PC. Les statistiques recueillies avec la clé du joueur passent devant quand elles conviennent mieux. Elles sont ignorées après 2 patchs.
+Ce fichier n'est pas dans le dépôt. Il est créé par `installeur/partager.js` et ajouté au paquet seulement avec `installeur\publier.ps1 -Collecte "<dossier app\data>"`. Il faut 5 000 parties par groupe de rangs.
+Pour recueillir aussi les autres groupes, ajoute `"share": true` dans `data/collecte.json` : une fois ton rang terminé, la collecte continue avec Or et Platine, puis Émeraude et Diamant (15 000 parties chacun).
+
+### Avec ta propre clé (facultatif)
+Chacun peut coller sa propre clé Riot dans la page Paramètres. L'application la vérifie (`probe`, `lib/riot.js`), puis lance elle-même la collecte (`lib/pilote.js`) dans un processus à part, en priorité basse. `lib/collecte.js` échantillonne des parties classées solo/duo du serveur du joueur, à son rang et au suivant, et les résume par patch dans `data/stats.json` (`lib/stats.js`). L'application relit ce fichier dans la minute et s'en sert pour les picks, les bans, les runes principales, les sorts d'invocateur et les rôles réels des champions. Sans lui, les statistiques fournies avec l'application servent.
 Le résumé du profil compare aussi ton jeu à celui de ces rangs (`lib/peers.js`) : or, sbires, vision, dégâts, participation et morts, à champion et résultat égaux, sur tes 30 dernières parties classées solo (8 au minimum).
 
 La clé est dans `data/cle-riot.txt`, en clair : jamais dans le code, le journal, l'état envoyé à l'interface, une mise à jour ou GitHub. Elle n'est envoyée qu'à `*.api.riotgames.com`. Une clé de développement expire au bout de 24 h : la collecte s'arrête, garde ses parties et attend une nouvelle clé.
@@ -53,6 +60,6 @@ Riot n'autorise pas une clé personnelle ou de développement pour une applicati
 - Tests : `node --test test/`. Démo en ARAM : variable d'environnement `DEMO_MODE=ARAM`
 
 ## Limites
-- Sans collecte, aucun taux de victoire mondial : il n'existe pas de source officielle libre. Le score repose alors sur ton historique (le client fournit les 20 dernières parties ; l’application les conserve et l’historique s’allonge au fil du temps), ta maîtrise et des règles de composition.
+- Sans statistiques fournies ni recueillies, aucun taux de victoire mondial : il n'existe pas de source officielle libre. Le score repose alors sur ton historique (le client fournit les 20 dernières parties ; l’application les conserve et l’historique s’allonge au fil du temps), ta maîtrise et des règles de composition.
 - Les rôles adverses sont estimés pendant la sélection.
 - L'API locale n'est pas officiellement prise en charge par Riot et peut changer. Avant de distribuer l'application à d'autres joueurs, il faut l'enregistrer sur developer.riotgames.com.
